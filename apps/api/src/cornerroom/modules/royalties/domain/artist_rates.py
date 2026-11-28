@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from cornerroom.infra.base import ActorMixin, Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -35,10 +35,20 @@ class ArtistRoyaltyRate(UUIDPrimaryKeyMixin, TimestampMixin, ActorMixin, Base):
             "effective_to IS NULL OR effective_from IS NULL OR effective_to > effective_from",
             name="range",
         ),
+        CheckConstraint("scope_type IN ('ALL','RELEASE','TRACK')", name="scope_type"),
+        CheckConstraint("(scope_type = 'ALL') = (scope_id IS NULL)", name="scope_pair"),
+        CheckConstraint(
+            "(collectible_cost_minor IS NULL) = (cost_currency IS NULL) AND "
+            "(collectible_cost_minor IS NULL OR collectible_cost_minor >= 0)",
+            name="cost",
+        ),
         Index("ix_artist_rates_artist", "artist_id", "effective_from"),
+        # At most one current setting per act and scope (migration 0069).
         Index(
-            "uq_artist_rates_current",
+            "uq_artist_rates_current_scope",
             "artist_id",
+            "scope_type",
+            func.coalesce(text("scope_id"), text("'00000000-0000-0000-0000-000000000000'::uuid")),
             unique=True,
             postgresql_where=text("effective_to IS NULL"),
         ),
@@ -51,6 +61,12 @@ class ArtistRoyaltyRate(UUIDPrimaryKeyMixin, TimestampMixin, ActorMixin, Base):
     effective_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     covers_earlier: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # D-ROYALTY-RATE-02: ALL (every song and release of the act), RELEASE or TRACK with scope_id.
+    scope_type: Mapped[str] = mapped_column(String(8), nullable=False, default="ALL", server_default="ALL")
+    scope_id: Mapped[UUID | None] = mapped_column(nullable=True)
+    # Comes off the earning of each sale that earns the act's collectible; never below 0.
+    collectible_cost_minor: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    cost_currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
     note: Mapped[str | None] = mapped_column(String(NOTE_MAX), nullable=True)
     ended_by: Mapped[UUID | None] = mapped_column(nullable=True)
 
@@ -68,6 +84,69 @@ class RateSpan:
     share_bps: int
     start: datetime | None
     end: datetime | None
+    cost_minor: int | None = None
+    cost_currency: str | None = None
+
+
+SCOPES = ("ALL", "RELEASE", "TRACK")
+ScopeKey = tuple[str, "UUID | None"]
+
+
+@dataclass(frozen=True, slots=True)
+class Applied:
+    """The setting a sale uses: which scope, its share and its collectible cost."""
+
+    scope: ScopeKey
+    share_bps: int
+    cost_minor: int | None
+    cost_currency: str | None
+
+
+def resolve(
+    spans: dict[ScopeKey, list[RateSpan]],
+    *,
+    item_type: str,
+    ref_id: UUID,
+    release_ids: list[UUID],
+    when: datetime,
+) -> Applied | None:
+    """Owner, 2026-11-29: a song uses its own setting, else its release's, else the act's.
+
+    A song on several releases takes the first of `release_ids` (the caller orders them oldest
+    first) that has a setting at that moment. A scope with settings that don't reach `when`
+    falls through to the next, so a gap never hides the act's own rate.
+    """
+    order: list[ScopeKey] = []
+    if item_type == "TRACK":
+        order.append(("TRACK", ref_id))
+        order.extend(("RELEASE", rid) for rid in release_ids)
+    elif item_type == "RELEASE":
+        order.append(("RELEASE", ref_id))
+    order.append(("ALL", None))
+    for key in order:
+        for span in spans.get(key, []):
+            if covers(span, when):
+                return Applied(key, span.share_bps, span.cost_minor, span.cost_currency)
+    return None
+
+
+def earned_after_cost(
+    paid_minor: int,
+    refunded_minor: int,
+    applied: Applied | None,
+    *,
+    currency_code: str,
+    has_collectible: bool,
+) -> tuple[int | None, int]:
+    """(earned, cost taken). The cost comes off only when the sale earns a collectible and is in
+    the cost's currency, and the earning stops at 0 (owner, 2026-11-29: nothing carries over)."""
+    if applied is None:
+        return None, 0
+    share = earned_minor(paid_minor, refunded_minor, applied.share_bps) or 0
+    cost = 0
+    if has_collectible and applied.cost_minor and applied.cost_currency == currency_code:
+        cost = min(share, applied.cost_minor)
+    return share - cost, cost
 
 
 def valid_bps(value: int) -> bool:

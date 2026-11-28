@@ -841,6 +841,19 @@ FEATURES: Final[list[dict]] = [
         ),
         "updates": [
             {
+                "date": "2026-11-29",
+                "kind": "IMPROVED",
+                "title": "Rates for chosen songs and releases, collectible costs, and a cleaner page",
+                "details": (
+                    "A rate can now be set for all of an artist's music or for one release or one song; a song "
+                    "uses its own rate, else its release's, else the artist's. Each rate can carry a collectible "
+                    "cost that comes off the artist's earning on sales that earn the artist's collectible, never "
+                    "below zero. Artists see what each song and release earned on their Royalties page. The "
+                    "Artist rates page is one compact dashboard with every artist's picture, and saving the very "
+                    "first rate together with earlier sales works."
+                ),
+            },
+            {
                 "date": "2026-11-28",
                 "kind": "NEW",
                 "title": "Royalty percentage for each artist",

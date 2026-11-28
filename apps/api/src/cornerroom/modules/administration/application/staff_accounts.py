@@ -250,12 +250,27 @@ class StaffAccountsService:
             )
         ).scalars().all()
         inviters = await self.people([i.created_by for i in invites if i.created_by])
+        # An invite whose email already has an account (not verified yet) shows that account's picture.
+        invitee_ids = {
+            email: uid
+            for email, uid in (
+                await self.session.execute(
+                    select(User.email, User.id).where(
+                        User.email.in_([i.email for i in invites] or [""]), User.deleted_at.is_(None)
+                    )
+                )
+            ).all()
+        }
+        invitees = await self.people(list(invitee_ids.values()))
         return {
             "accounts": accounts,
             "invites": [
                 {
                     "id": i.id,
                     "email": i.email,
+                    "picture_url": (invitees.get(invitee_ids[i.email]) or {}).get("picture_url")
+                    if i.email in invitee_ids
+                    else None,
                     "level": i.level,
                     "areas": clean_areas(list(i.areas or [])) if i.level == "STAFF" else [],
                     "note": i.note,

@@ -26,6 +26,8 @@ export type StaffAccount = {
 export type StaffInvite = {
   id: string;
   email: string;
+  /** The picture of an account that already has this email (not verified yet), else null. */
+  picture_url: string | null;
   level: "ADMIN" | "STAFF";
   areas: string[];
   note: string | null;
@@ -142,7 +144,11 @@ export async function fetchStaffActivityPeople(): Promise<ActivityPerson[]> {
   return (await apiFetch<{ people: ActivityPerson[] }>("/api/v1/staff/activity/people")).people;
 }
 
-// ----- royalty rates ------------------------------------------------------------------------
+// ----- royalty rates (D-ROYALTY-RATE-01, -02) ----------------------------------------------
+
+/** "ALL", "RELEASE:<id>" or "TRACK:<id>". */
+export type ScopeRef = string;
+export type ScopeType = "ALL" | "RELEASE" | "TRACK";
 
 export type RateMoney = {
   currency_code: string;
@@ -150,6 +156,9 @@ export type RateMoney = {
   paid_minor: number;
   refunded_minor: number;
   earned_minor: number;
+  /** Collectible costs taken off sales that earn a collectible. */
+  cost_minor: number;
+  collectible_sales: number;
   no_rate_sales: number;
   no_rate_paid_minor: number;
 };
@@ -161,9 +170,14 @@ export type ArtistRateRow = RateTotals & {
   name: string;
   kind: string;
   status: string;
+  /** The act's approved picture, a signed link; null means initials. */
+  picture_url: string | null;
   share_bps: number | null;
+  collectible_cost_minor: number | null;
   rate_since: string | null;
   rate_set_at: string | null;
+  /** Settings in use for one release or song. */
+  specific_settings: number;
   has_history: boolean;
 };
 
@@ -176,13 +190,23 @@ export type RateSale = {
   refunded_minor: number;
   currency_code: string;
   share_bps: number | null;
+  /** The name of the setting used: "All music", a release or a song. */
+  setting: string | null;
+  has_collectible: boolean;
+  cost_minor: number;
   earned_minor: number | null;
   how: "GIFT" | "CREDIT" | "PRESALE" | null;
 };
 
-export type RateHistory = {
+export type RateSetting = {
   id: string;
+  scope: ScopeRef;
+  scope_type: ScopeType;
+  scope_id: string | null;
+  scope_name: string;
   share_bps: number;
+  collectible_cost_minor: number | null;
+  cost_currency: string | null;
   effective_from: string | null;
   effective_to: string | null;
   covers_earlier: boolean;
@@ -192,42 +216,89 @@ export type RateHistory = {
   ended_by: string | null;
 };
 
+/** The act's music for the scope picker: each release with its songs, then songs on no release. */
+export type RateMusic = {
+  kind: "RELEASE" | "SONGS";
+  id: string | null;
+  title: string;
+  status: string | null;
+  tracks: { id: string; title: string }[];
+};
+
 export type ArtistRateDetail = {
   artist_id: string;
   name: string;
   kind: string;
+  picture_url: string | null;
   share_bps: number | null;
+  collectible_cost_minor: number | null;
+  rate_since: string | null;
   can_set: boolean;
+  cost_currency: string;
   totals: RateTotals;
-  earlier_without_rate: { sales: number; by_currency: { currency_code: string; paid_minor: number }[] };
-  history: RateHistory[];
+  /** Settings in use now: the act's own first, then releases, then songs. */
+  settings: RateSetting[];
+  /** Sales no setting covers yet, for each scope that would cover them. */
+  no_rate_by_scope: Record<ScopeRef, number>;
+  music: RateMusic[];
+  history: RateSetting[];
   sales: RateSale[];
 };
 
-export function fetchArtistRates(q?: string): Promise<{ items: ArtistRateRow[]; can_set: boolean }> {
+export function fetchArtistRates(q?: string): Promise<{ items: ArtistRateRow[]; can_set: boolean; cost_currency: string }> {
   const tail = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
   return apiFetch(`/api/v1/staff/royalty-rates${tail}`);
 }
 
 export function fetchArtistRate(artistId: string): Promise<ArtistRateDetail> {
-  return apiFetch(`/api/v1/staff/royalty-rates/${encodeURIComponent(artistId)}`);
+  return apiFetch(`/api/v1/staff/royalty-rates/${encodeURIComponent(artistId)}`, { timeoutMs: 20000 });
 }
 
-export function setArtistRate(artistId: string, body: { share_bps: number; note?: string; cover_earlier: boolean }): Promise<ArtistRateDetail> {
-  return apiFetch(`/api/v1/staff/royalty-rates/${encodeURIComponent(artistId)}`, { method: "PUT", body: JSON.stringify(body) });
+export function setArtistRate(
+  artistId: string,
+  body: { share_bps: number; note?: string; cover_earlier: boolean; scope_type: ScopeType; scope_id: string | null; collectible_cost_minor: number | null },
+): Promise<ArtistRateDetail> {
+  return apiFetch(`/api/v1/staff/royalty-rates/${encodeURIComponent(artistId)}`, { method: "PUT", body: JSON.stringify(body), timeoutMs: 20000 });
 }
 
-export function endArtistRate(artistId: string, note?: string): Promise<ArtistRateDetail> {
-  return apiFetch(`/api/v1/staff/royalty-rates/${encodeURIComponent(artistId)}/end`, { method: "POST", body: JSON.stringify({ note }) });
+export function endArtistRate(artistId: string, scope: { scope_type: ScopeType; scope_id: string | null }, note?: string): Promise<ArtistRateDetail> {
+  return apiFetch(`/api/v1/staff/royalty-rates/${encodeURIComponent(artistId)}/end`, {
+    method: "POST",
+    body: JSON.stringify({ note, ...scope }),
+    timeoutMs: 20000,
+  });
 }
 
 export type MyActRate = RateTotals & {
   artist_id: string;
   name: string;
   kind: string;
+  picture_url: string | null;
   share_bps: number | null;
   rate_since: string | null;
+  settings: RateSetting[];
   sales_lines: RateSale[];
+  /** Owner, 2026-11-29: what each song and release earned, best first, with its rate from now on. */
+  by_music: MusicEarning[];
+};
+
+export type MusicEarning = {
+  kind: "TRACK" | "RELEASE";
+  id: string;
+  title: string | null;
+  currency_code: string;
+  sales: number;
+  paid_minor: number;
+  refunded_minor: number;
+  cost_minor: number;
+  earned_minor: number;
+  collectible_sales: number;
+  no_rate_sales: number;
+  last_sale_at: string;
+  rate_now_bps: number | null;
+  cost_now_minor: number | null;
+  /** Which setting gives that rate: the song, its release, or "All music". */
+  rate_now_from: string | null;
 };
 
 export async function fetchMyRoyaltyRates(): Promise<MyActRate[]> {
