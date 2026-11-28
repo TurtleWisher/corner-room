@@ -6,6 +6,8 @@
  */
 
 import { formatDate } from "@/lib/format/date";
+import { amountAsTyped } from "@/lib/open-price-view";
+import { parsePriceToMinor } from "@/lib/studio-view";
 
 export const MAX_BPS = 10_000;
 
@@ -80,4 +82,50 @@ export function matchesRateFilter(row: { share_bps: number | null; no_rate_sales
   if (filter === "no-rate") return row.share_bps === null || row.no_rate_sales > 0;
   if (filter === "with-rate") return row.share_bps !== null;
   return true;
+}
+
+// ----- settings for chosen music and collectible costs (owner, 2026-11-29, D-ROYALTY-RATE-02) -----
+
+export type ScopeOption = { value: string; label: string; group: string };
+
+/** Picker choices: all music first, then each release, then each song (grouped by release). */
+export function scopeOptions(music: { kind: string; id: string | null; title: string; tracks: { id: string; title: string }[] }[]): ScopeOption[] {
+  const out: ScopeOption[] = [{ value: "ALL", label: "All music", group: "Every song and release" }];
+  for (const item of music) {
+    if (item.kind === "RELEASE" && item.id) out.push({ value: `RELEASE:${item.id}`, label: item.title, group: "A release" });
+  }
+  const seen = new Set<string>();
+  for (const item of music) {
+    for (const t of item.tracks) {
+      if (seen.has(t.id)) continue;
+      seen.add(t.id);
+      out.push({ value: `TRACK:${t.id}`, label: t.title, group: item.kind === "RELEASE" ? `A song on ${item.title}` : "A song" });
+    }
+  }
+  return out;
+}
+
+/** "RELEASE:abc" -> { scope_type: "RELEASE", scope_id: "abc" }; "ALL" -> no id. */
+export function parseScope(value: string): { scope_type: "ALL" | "RELEASE" | "TRACK"; scope_id: string | null } {
+  const [type, id] = value.split(":");
+  if ((type === "RELEASE" || type === "TRACK") && id) return { scope_type: type, scope_id: id };
+  return { scope_type: "ALL", scope_id: null };
+}
+
+export function scopeKindWord(scope: string): string {
+  if (scope.startsWith("RELEASE:")) return "Release";
+  if (scope.startsWith("TRACK:")) return "Song";
+  return "All music";
+}
+
+/** The typed collectible cost: empty is no cost, else taka with at most two decimals. */
+export function readCost(text: string): { minor: number | null; problem: string | null } {
+  if (!text.trim()) return { minor: null, problem: null };
+  const minor = parsePriceToMinor(text);
+  if (minor === null) return { minor: null, problem: "Type the cost in taka, like 150 or 150.50, or leave it empty." };
+  return { minor: minor === 0 ? null : minor, problem: null };
+}
+
+export function costAsTyped(minor: number | null | undefined): string {
+  return minor ? amountAsTyped(minor) : "";
 }

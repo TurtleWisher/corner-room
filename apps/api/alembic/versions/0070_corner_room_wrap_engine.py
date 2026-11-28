@@ -1,7 +1,7 @@
 """Corner Room's own Wrap and the engine that builds it. Additive only.
 
-Revision ID: 0069_corner_room_wrap_engine
-Revises: 0068_staff_accounts_royalty_rates
+Revision ID: 0070_corner_room_wrap_engine
+Revises: 0069_rate_scope_collectible_cost
 Create Date: 2026-11-29
 
 Owner, 2026-11-29 (D-WRAP-02): besides each listener's own Wrap, Corner Room gets a Wrap of its own,
@@ -27,8 +27,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0069_corner_room_wrap_engine"
-down_revision: Union[str, Sequence[str], None] = "0068_staff_accounts_royalty_rates"
+revision: str = "0070_corner_room_wrap_engine"
+down_revision: Union[str, Sequence[str], None] = "0069_rate_scope_collectible_cost"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
