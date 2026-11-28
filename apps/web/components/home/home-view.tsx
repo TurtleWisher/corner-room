@@ -11,6 +11,7 @@ import { Display, Eyebrow } from "@/components/brand/display";
 import { ButtonLink, Card, DateTime, Skeleton } from "@/components/ds";
 import { EventMedia } from "@/components/events/event-media";
 import { EventRow } from "@/components/events/event-row";
+import { CornerRoomWrapFeature } from "@/components/home/corner-room-wrap-feature";
 import { FeaturedCarousel } from "@/components/home/featured-carousel";
 import { useHomeMotion } from "@/components/home/home-motion";
 import { ClosingCall, ForArtists, HowListeningWorks, Questions, RoomFaces, WorldShift } from "@/components/home/home-sections";
@@ -441,6 +442,7 @@ export function HomeView() {
         <div id="welcome" data-k className="home-arrive scroll-mt-24">
           <YouPanel />
         </div>
+        <CornerRoomWrapFeature />
         <Trending />
         <Upcoming state={events} />
       </StoryEnd>

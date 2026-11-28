@@ -5,7 +5,20 @@
  * fetched as bytes so the canvas stays exportable. Sikat only for words, Archivo for numerals. */
 
 import type { MyWrap } from "@/features/wraps/api";
-import { DAY_PART_WORDS, WORLD_TONES, backdropLight, bayerAt, hexToRgb, shareTitle, toneAt, type WrapWorld } from "@/lib/wrap-view";
+import {
+  DAY_PART_WORDS,
+  WORLD_TONES,
+  YEAR_LANDED,
+  backdropLight,
+  bayerAt,
+  hexToRgb,
+  shareTitle,
+  toneAt,
+  yearFaceAt,
+  yearFont,
+  type WrapWorld,
+  type YearFace,
+} from "@/lib/wrap-view";
 import { formatCount } from "@/lib/format/count";
 
 export const SHARE_W = 1080;
@@ -84,11 +97,7 @@ export function bulbs(ctx: CanvasRenderingContext2D, world: WrapWorld, phase = 0
 }
 
 const YEAR_RE = /^(19|20)\d{2}$/;
-const YEAR_FACE: Record<WrapWorld, [string, string, string, string]> = {
-  ember: ["#ffffff", "#fcf475", "#ffd24a", "#ff5a4e"],
-  sky: ["#ffffff", "#bbedfe", "#8fe0f7", "#53c8ea"],
-};
-const YEAR_SIDE: Record<WrapWorld, [string, string]> = { ember: ["#b21f24", "#831515"], sky: ["#4f4789", "#2e2860"] };
+const YEAR_ACCENT: Record<WrapWorld, string> = { ember: "#fcf475", sky: "#53c8ea" };
 
 function setStretch(ctx: CanvasRenderingContext2D, stretch: CanvasFontStretch): void {
   // Canvas font stretch (Chrome, Edge, Safari 17+); elsewhere the digits are simply narrower.
@@ -99,87 +108,36 @@ function setStretch(ctx: CanvasRenderingContext2D, stretch: CanvasFontStretch): 
   }
 }
 
-/** The year lit like a fairground sign (owner, 2026-11-28), the same treatment as YearMark: wide
- * heavy Archivo, a stacked extrusion, a face of light, bulbs chasing round the outlines, a sheen
- * and sparkles. Draws with its left edge at x on the baseline y; returns its width. */
-export function drawYear(ctx: CanvasRenderingContext2D, year: string, x: number, y: number, size: number, world: WrapWorld, ui: string, t = 0): number {
+/** Archivo's width axis as the nearest canvas keyword. */
+function stretchWord(percent: number): CanvasFontStretch {
+  if (percent <= 66) return "extra-condensed";
+  if (percent <= 82) return "condensed";
+  if (percent <= 106) return "normal";
+  if (percent <= 118) return "semi-expanded";
+  return "expanded";
+}
+
+function setYearFace(ctx: CanvasRenderingContext2D, face: YearFace, size: number, ui: string): void {
+  setStretch(ctx, face.family === "ui" ? stretchWord(face.stretch) : "normal");
+  ctx.font = yearFont(face, size, ui);
+}
+
+/** The year (owner, 2026-11-29), the same as YearMark: minimal, one accent colour. `t` is seconds
+ * since its card arrived: for YEAR_FLASH_MS it flicks through typefaces, faster and faster, then
+ * lands in Archivo; with no `t` (a still picture) it is landed. Draws with its left edge at x on
+ * the baseline y; returns the landed width, so the words around it never move. */
+export function drawYear(ctx: CanvasRenderingContext2D, year: string, x: number, y: number, size: number, world: WrapWorld, ui: string, t?: number): number {
   ctx.save();
-  setStretch(ctx, "ultra-expanded");
-  ctx.font = `900 ${size}px ${ui}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
+  setYearFace(ctx, YEAR_LANDED, size, ui);
   const w = ctx.measureText(year).width;
-  const depth = Math.max(4, Math.round(size / 18));
-  const [front, back] = YEAR_SIDE[world];
-  for (let d = depth; d >= 1; d--) {
-    ctx.fillStyle = d > depth / 2 ? back : front;
-    ctx.fillText(year, x + d * 1.1, y + d * 1.4);
-  }
-  const f = YEAR_FACE[world];
-  const face = ctx.createLinearGradient(0, y - size * 0.75, 0, y);
-  face.addColorStop(0, f[0]);
-  face.addColorStop(0.48, f[1]);
-  face.addColorStop(0.52, f[2]);
-  face.addColorStop(1, f[3]);
-  ctx.shadowColor = f[1];
-  ctx.shadowBlur = size * 0.25;
-  ctx.fillStyle = face;
+  const face = t === undefined ? YEAR_LANDED : yearFaceAt(t * 1000);
+  if (face !== YEAR_LANDED) setYearFace(ctx, face, size, ui);
+  ctx.fillStyle = face === YEAR_LANDED ? YEAR_ACCENT[world] : "#f6ece6";
   ctx.fillText(year, x, y);
-  ctx.shadowBlur = 0;
-  // A sheen sweeping across every few seconds, only over the digits' face.
-  const p = (t % 3.6) / 1.6;
-  if (p <= 1) {
-    const sx = x - size + p * (w + size * 2);
-    const sheen = ctx.createLinearGradient(sx - size * 0.4, 0, sx + size * 0.4, 0);
-    sheen.addColorStop(0, "rgba(255,255,255,0)");
-    sheen.addColorStop(0.5, "rgba(255,255,255,0.75)");
-    sheen.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(sx - size * 0.4, y - size, size * 0.8, size * 1.2);
-    ctx.clip();
-    ctx.fillStyle = sheen;
-    ctx.fillText(year, x, y);
-    ctx.restore();
-  }
-  // Bulbs: round dots of light running along the outlines.
-  const gap = size * 0.1;
-  ctx.setLineDash([0.01, gap]);
-  ctx.lineDashOffset = -(t * gap * 1.2);
-  ctx.lineCap = "round";
-  ctx.lineWidth = size * 0.04;
-  ctx.strokeStyle = f[0];
-  ctx.shadowColor = f[1];
-  ctx.shadowBlur = size * 0.06;
-  ctx.strokeText(year, x, y);
-  ctx.setLineDash([]);
-  ctx.shadowBlur = 0;
-  // Sparkles twinkling round it.
-  const sparks: [number, number, number, number][] = [
-    [-0.04, -0.82, 0.13, 0],
-    [1.02, -0.88, 0.16, 0.6],
-    [0.95, 0.12, 0.1, 1.1],
-    [0.06, 0.14, 0.09, 1.6],
-    [0.5, -1.0, 0.08, 0.9],
-  ];
-  for (const [sx, sy, r, delay] of sparks) {
-    const k = 0.5 + 0.5 * Math.sin((t - delay) * 2.6);
-    const rr = size * r * (0.4 + 0.7 * k);
-    const cx = x + sx * w;
-    const cy = y + sy * size;
-    ctx.globalAlpha = 0.15 + 0.85 * k;
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + t * 0.8;
-      const rad = i % 2 === 0 ? rr : rr * 0.28;
-      ctx.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
-    }
-    ctx.closePath();
-    ctx.fillStyle = f[0];
-    ctx.fill();
-  }
   ctx.restore();
-  return w + depth * 1.1;
+  return w;
 }
 
 export type MixedStyle = { display: string; ui: string; world: WrapWorld; ink: string; shadow?: string; t?: number; lineGap?: number };
@@ -193,16 +151,15 @@ function isYear(w: string): boolean {
  * shadow (brand print detail). */
 export function drawMixed(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, size: number, o: MixedStyle): number {
   const space = size * 0.28;
-  // The year stands on its own line, about twice the words' size (owner, 2026-11-28).
-  const yearSize = size * 1.9;
+  // The year stands on its own line, a little larger than the words (owner, 2026-11-29).
+  const yearSize = size * 1.45;
   const words = text.split(/\s+/).filter(Boolean);
   const font = (w: string) => (/\d/.test(w) ? `800 ${size * 0.92}px ${o.ui}` : `400 ${size}px ${o.display}`);
   const measure = (w: string): number => {
     if (isYear(w)) {
       ctx.save();
-      setStretch(ctx, "ultra-expanded");
-      ctx.font = `900 ${yearSize}px ${o.ui}`;
-      const m = ctx.measureText(w).width + yearSize * 0.12;
+      setYearFace(ctx, YEAR_LANDED, yearSize, o.ui);
+      const m = ctx.measureText(w).width;
       ctx.restore();
       return m;
     }
@@ -239,7 +196,7 @@ export function drawMixed(ctx: CanvasRenderingContext2D, text: string, x: number
     let cx = x;
     for (const w of line) {
       if (isYear(w)) {
-        cx += drawYear(ctx, w, cx, base, yearSize, o.world, o.ui, o.t ?? 0) + space;
+        cx += drawYear(ctx, w, cx, base, yearSize, o.world, o.ui, o.t) + space;
         continue;
       }
       ctx.font = font(w);
@@ -343,6 +300,104 @@ export function cover(ctx: CanvasRenderingContext2D, img: CanvasImageSource | un
   ctx.restore();
 }
 
+/** A glossy black record (owner, 2026-11-29): fine grooves with the quiet bands between songs, a
+ * still light catching the grooves in two opposite wedges (the light stays put while the record
+ * turns, as on a real turntable), the cover as its centre label and a spindle hole. Turns at
+ * 33 1/3 rpm with `t` in seconds. */
+export function vinylRecord(ctx: CanvasRenderingContext2D, label: CanvasImageSource | undefined, cx: number, cy: number, r: number, t: number, world: WrapWorld): void {
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.7)";
+  ctx.shadowBlur = r * 0.14;
+  ctx.shadowOffsetY = r * 0.05;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = "#0b0b0d";
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  // Grooves: thin rings, a little lighter and darker in turn; the bands between songs are smooth.
+  const gaps = [0.52, 0.67, 0.82];
+  for (let rr = r * 0.36; rr < r * 0.97; rr += Math.max(1.5, r * 0.006)) {
+    const share = rr / r;
+    const inGap = gaps.some((g) => Math.abs(share - g) < 0.012);
+    ctx.beginPath();
+    ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+    ctx.strokeStyle = inGap ? "rgba(40,40,46,0.9)" : Math.round(rr) % 2 ? "rgba(30,30,36,0.9)" : "rgba(12,12,15,0.9)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  // The light on the grooves, still while the record turns.
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.97, 0, Math.PI * 2);
+  ctx.arc(cx, cy, r * 0.36, 0, Math.PI * 2, true);
+  ctx.clip("evenodd");
+  const tint = world === "ember" ? "255,214,190" : "200,230,255";
+  const light = ctx.createConicGradient(-Math.PI / 3, cx, cy);
+  light.addColorStop(0, `rgba(${tint},0)`);
+  light.addColorStop(0.06, `rgba(${tint},0.34)`);
+  light.addColorStop(0.12, `rgba(${tint},0)`);
+  light.addColorStop(0.5, `rgba(${tint},0)`);
+  light.addColorStop(0.56, `rgba(${tint},0.24)`);
+  light.addColorStop(0.62, `rgba(${tint},0)`);
+  light.addColorStop(1, `rgba(${tint},0)`);
+  ctx.fillStyle = light;
+  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  ctx.restore();
+  // The rim.
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(255,255,255,0.16)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // The label turns with the record.
+  const lr = r * 0.33;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(((t * 100) / 3 / 60) * Math.PI * 2);
+  ctx.beginPath();
+  ctx.arc(0, 0, lr, 0, Math.PI * 2);
+  ctx.clip();
+  if (label) ctx.drawImage(label, -lr, -lr, lr * 2, lr * 2);
+  else {
+    ctx.fillStyle = world === "ember" ? "#b21f24" : "#4f4789";
+    ctx.fillRect(-lr, -lr, lr * 2, lr * 2);
+  }
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(cx, cy, lr, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(0,0,0,0.5)";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.025, 0, Math.PI * 2);
+  ctx.fillStyle = "#050506";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+/** The sleeve's gloss over a cover drawn at x, y, size s: a soft light across the top corner, a
+ * faint ring worn by the record inside. */
+export function sleeveGloss(ctx: CanvasRenderingContext2D, x: number, y: number, s: number): void {
+  ctx.save();
+  cutRect(ctx, x, y, s, s, Math.round(s * 0.09));
+  ctx.clip();
+  const gloss = ctx.createLinearGradient(x, y, x + s, y + s);
+  gloss.addColorStop(0, "rgba(255,255,255,0.32)");
+  gloss.addColorStop(0.28, "rgba(255,255,255,0.06)");
+  gloss.addColorStop(0.5, "rgba(255,255,255,0)");
+  gloss.addColorStop(1, "rgba(0,0,0,0.18)");
+  ctx.fillStyle = gloss;
+  ctx.fillRect(x, y, s, s);
+  ctx.beginPath();
+  ctx.arc(x + s / 2, y + s / 2, s * 0.43, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(255,255,255,0.07)";
+  ctx.lineWidth = s * 0.02;
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Draws the whole picture. `world` is the card's world (one only). */
 export function drawWrapShare(ctx: CanvasRenderingContext2D, wrap: MyWrap, design: ShareDesign, world: WrapWorld, a: ShareAssets, host: string | null): void {
   const s = wrap.stats;
@@ -377,7 +432,6 @@ export function drawWrapShare(ctx: CanvasRenderingContext2D, wrap: MyWrap, desig
     world,
     ink,
     shadow: world === "ember" ? "#b21f24" : "#4f4789",
-    t: 0.8,
   });
   y += 56;
 
