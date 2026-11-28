@@ -59,3 +59,30 @@ describe("words", () => {
     expect(matchesRateFilter({ share_bps: null, no_rate_sales: 0 }, "all")).toBe(true);
   });
 });
+
+describe("settings for chosen music", () => {
+  const music = [
+    { kind: "RELEASE", id: "r1", title: "Chaya Pore", tracks: [{ id: "t1", title: "Chaya" }, { id: "t2", title: "Pore" }] },
+    { kind: "RELEASE", id: "r2", title: "Chaya (single)", tracks: [{ id: "t1", title: "Chaya" }] },
+    { kind: "SONGS", id: null, title: "Songs on no release", tracks: [{ id: "t3", title: "Demo" }] },
+  ];
+  it("lists all music, releases, then each song once", async () => {
+    const { scopeOptions } = await import("./royalty-rate-view");
+    expect(scopeOptions(music).map((o) => o.value)).toEqual(["ALL", "RELEASE:r1", "RELEASE:r2", "TRACK:t1", "TRACK:t2", "TRACK:t3"]);
+    expect(scopeOptions(music).find((o) => o.value === "TRACK:t3")?.group).toBe("A song");
+  });
+  it("parses scopes and costs", async () => {
+    const { parseScope, readCost, costAsTyped, scopeKindWord } = await import("./royalty-rate-view");
+    expect(parseScope("RELEASE:r1")).toEqual({ scope_type: "RELEASE", scope_id: "r1" });
+    expect(parseScope("ALL")).toEqual({ scope_type: "ALL", scope_id: null });
+    expect(parseScope("nonsense")).toEqual({ scope_type: "ALL", scope_id: null });
+    expect(readCost("")).toEqual({ minor: null, problem: null });
+    expect(readCost("150")).toEqual({ minor: 15000, problem: null });
+    expect(readCost("৳1,250.50")).toEqual({ minor: 125050, problem: null });
+    expect(readCost("0")).toEqual({ minor: null, problem: null });
+    expect(readCost("abc").problem).toMatch(/taka/);
+    expect(costAsTyped(15000)).toBe("150");
+    expect(costAsTyped(null)).toBe("");
+    expect(scopeKindWord("TRACK:t1")).toBe("Song");
+  });
+});

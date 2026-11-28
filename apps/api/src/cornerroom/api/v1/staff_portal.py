@@ -122,10 +122,17 @@ class RateIn(BaseModel):
     share_bps: int = Field(ge=0, le=10000)
     note: str | None = Field(default=None, max_length=1000)
     cover_earlier: bool = False
+    # D-ROYALTY-RATE-02: all of the act's music, or one release or one song.
+    scope_type: Literal["ALL", "RELEASE", "TRACK"] = "ALL"
+    scope_id: UUID | None = None
+    # In minor units (BDT); comes off sales that earn a collectible. Empty means no cost.
+    collectible_cost_minor: int | None = Field(default=None, ge=0)
 
 
 class RateEndIn(BaseModel):
     note: str | None = Field(default=None, max_length=1000)
+    scope_type: Literal["ALL", "RELEASE", "TRACK"] = "ALL"
+    scope_id: UUID | None = None
 
 
 @router.get("/staff/royalty-rates")
@@ -141,13 +148,22 @@ async def rate_detail(artist_id: UUID, ctx: Ctx, session: Db) -> dict[str, Any]:
 @router.put("/staff/royalty-rates/{artist_id}")
 async def set_rate(artist_id: UUID, body: RateIn, ctx: Ctx, session: Db) -> dict[str, Any]:
     return await ArtistRatesService(session).set_rate(
-        ctx, artist_id, share_bps=body.share_bps, note=body.note, cover_earlier=body.cover_earlier
+        ctx,
+        artist_id,
+        share_bps=body.share_bps,
+        note=body.note,
+        cover_earlier=body.cover_earlier,
+        scope_type=body.scope_type,
+        scope_id=body.scope_id,
+        collectible_cost_minor=body.collectible_cost_minor,
     )
 
 
 @router.post("/staff/royalty-rates/{artist_id}/end")
 async def end_rate(artist_id: UUID, body: RateEndIn, ctx: Ctx, session: Db) -> dict[str, Any]:
-    return await ArtistRatesService(session).end_rate(ctx, artist_id, note=body.note)
+    return await ArtistRatesService(session).end_rate(
+        ctx, artist_id, note=body.note, scope_type=body.scope_type, scope_id=body.scope_id
+    )
 
 
 @router.get("/me/royalty-rates")

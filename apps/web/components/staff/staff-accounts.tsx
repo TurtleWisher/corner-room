@@ -11,10 +11,10 @@ import * as React from "react";
 import Link from "next/link";
 import { CircleCheck, Clock, Mail, ShieldCheck, UserMinus, UserPlus, UserRoundCog } from "lucide-react";
 
-import { Button } from "@/components/ds";
 import { Dialog } from "@/components/ds/dialog";
 import { PersonMark, StatTile, TonePill, useNow } from "@/components/staff/customers-kit";
-import { ErrorState, Input, LoadingState } from "@/components/staff/kit";
+import { Button, Input } from "@/components/ds";
+import { ErrorState, LoadingState } from "@/components/staff/kit";
 import {
   addStaffAccount,
   cancelStaffInvite,
@@ -434,9 +434,13 @@ export function StaffAccountsPage() {
             <ul className="space-y-2">
               {invites.map((i) => (
                 <li key={i.id} className="sa-row cr-cut" data-waiting>
-                  <span className="cx-avatar cr-cut" aria-hidden="true">
-                    <Mail className="size-4" />
-                  </span>
+                  {i.picture_url ? (
+                    <PersonMark name={i.email} seed={i.id} src={i.picture_url} size="2.75rem" />
+                  ) : (
+                    <span className="cx-avatar cr-cut" aria-hidden="true">
+                      <Mail className="size-4" />
+                    </span>
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="truncate font-semibold text-fg">{i.email}</span>

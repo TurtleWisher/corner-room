@@ -13,7 +13,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, RefreshCw } from "lucide-react";
 
 import { PersonMark, useNow } from "@/components/staff/customers-kit";
-import { ErrorState, Input, LoadingState } from "@/components/staff/kit";
+import { Input } from "@/components/ds";
+import { ErrorState, LoadingState } from "@/components/staff/kit";
 import {
   fetchStaffActivity,
   fetchStaffActivityPeople,
