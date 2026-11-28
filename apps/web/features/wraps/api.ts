@@ -197,3 +197,196 @@ export function rebuildWrap(id: string): Promise<StaffWrap> {
 export function deleteWrap(id: string): Promise<void> {
   return apiFetch(`/api/v1/staff/wraps/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
+
+// --- Corner Room's own Wrap (owner, 2026-11-29, D-WRAP-02) ----------------------------------------
+/* The platform's look back at a period, built by the server's engine from everything that happened
+ * on Corner Room. Counts only; never money and never a fan named. */
+
+export type CrWrapCardKey =
+  | "INTRO"
+  | "LISTENING"
+  | "TOP_SONG"
+  | "TOP_SONGS"
+  | "TOP_ACTS"
+  | "BREAKOUT"
+  | "NEW_MUSIC"
+  | "CLOCK"
+  | "MONTHS"
+  | "BUSIEST_DAY"
+  | "COMMUNITY"
+  | "COLLECTION"
+  | "EVENTS"
+  | "GIFTS"
+  | "SUMMARY";
+
+export type CrWrapSong = { track_id: string; title: string | null; act_id: string | null; act: string | null; listens: number; listeners: number; minutes: number };
+export type CrWrapAct = { act_id: string; name: string | null; kind: "SOLO" | "BAND" | null; picture: string | null; listens: number; listeners: number; songs: number };
+
+export type CrWrapStats = {
+  period: { starts_on: string; ends_on: string };
+  listens: number;
+  minutes: number;
+  listeners: number;
+  songs: number;
+  acts: number;
+  top_songs: CrWrapSong[];
+  top_acts: CrWrapAct[];
+  hours: number[];
+  peak_hour: number | null;
+  day_part: WrapDayPart | null;
+  weekdays: number[];
+  months: { month: string; listens: number }[];
+  song_of_month: { month: string; track_id: string; listens: number; title: string | null; act: string | null }[];
+  busiest_day: { day: string; listens: number } | null;
+  new_listeners: number;
+  breakout: { act_id: string; new_listeners: number; name: string | null; kind: "SOLO" | "BAND" | null; picture: string | null } | null;
+  new_music: { releases: number; list: { release_id: string; title: string; act_id: string | null; act: string | null; released_on: string; listens: number }[] };
+  bought: {
+    songs: number;
+    releases: number;
+    orders: number;
+    buyers: number;
+    preorders: number;
+    most_bought: { kind: "TRACK" | "RELEASE"; id: string; count: number; title: string | null; act: string | null } | null;
+  };
+  events: { events: number; tickets: number; checked_in: number };
+  gifts: { fan: number; music: number };
+  community: { accounts: number; follows: number };
+  previews: { plays: number; full: number };
+};
+
+export type CrWrapCard = { key: CrWrapCardKey; title: string | null };
+
+export type CrWrap = {
+  id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string;
+  year: number;
+  tagline: string;
+  intro: string | null;
+  outro: string | null;
+  look: WrapLook;
+  dither: WrapDither;
+  slide_seconds: number;
+  built_at: string | null;
+  complete: boolean;
+  cards: CrWrapCard[];
+  stats: CrWrapStats;
+  preview?: boolean;
+};
+
+export type CrWrapCountKind = "OPENED" | "FINISHED" | "SHARED_LINK";
+
+export async function fetchFeaturedCrWrap(): Promise<CrWrap | null> {
+  const page = await apiFetch<{ item: CrWrap | null }>("/api/v1/corner-room-wrap", { retry: false });
+  return page.item;
+}
+
+export function fetchCrWrap(id: string, preview = false): Promise<CrWrap> {
+  return apiFetch<CrWrap>(`/api/v1/corner-room-wraps/${encodeURIComponent(id)}${preview ? "?preview=true" : ""}`);
+}
+
+/** Counts only. Never throws. */
+export async function countCrWrap(id: string, kind: CrWrapCountKind): Promise<void> {
+  try {
+    await apiFetch<void>(`/api/v1/corner-room-wraps/${encodeURIComponent(id)}/count`, { method: "POST", headers: json, body: JSON.stringify({ kind }), retry: false });
+  } catch {
+    /* counting is best effort */
+  }
+}
+
+export type CrBuildState = "IDLE" | "QUEUED" | "BUILDING" | "FAILED";
+export type CrCheck = { key: string; ok: boolean; words: string };
+export type CrWrapSettings = {
+  tagline: string;
+  intro: string | null;
+  outro: string | null;
+  look: WrapLook;
+  dither: WrapDither;
+  slide_seconds: number;
+  top_count: number;
+  cards: { key: CrWrapCardKey; on: boolean; title: string | null }[];
+};
+
+export type StaffCrWrap = {
+  id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string;
+  version: number;
+  settings: CrWrapSettings;
+  built: boolean;
+  built_period: { starts_on: string; ends_on: string } | null;
+  built_at: string | null;
+  build_ms: number | null;
+  complete: boolean;
+  checks: CrCheck[];
+  checks_passed: boolean;
+  build_state: CrBuildState;
+  build_asked_at: string | null;
+  build_error: string | null;
+  auto_build: boolean;
+  auto_feature: boolean;
+  featured: boolean;
+  featured_at: string | null;
+  feature_until: string | null;
+  shown: boolean;
+  period_over: boolean;
+  can_build: boolean;
+  headline: { listens: number; minutes: number; listeners: number; top_song: { title: string | null; act: string | null } | null } | null;
+  updated_at: string;
+  numbers: { opened: number; finished: number; shared_link: number };
+  stats?: CrWrapStats | null;
+};
+
+export type CrWrapOptions = {
+  cards: CrWrapCardKey[];
+  looks: WrapLook[];
+  motions: WrapMotion[];
+  dithers: WrapDitherStyle[];
+  limits: WrapOptions["limits"];
+  refresh_hours: number;
+};
+
+export function fetchStaffCrWraps(): Promise<{ items: StaffCrWrap[]; options: CrWrapOptions }> {
+  return apiFetch("/api/v1/staff/corner-room-wraps");
+}
+
+export function fetchStaffCrWrap(id: string): Promise<StaffCrWrap> {
+  return apiFetch(`/api/v1/staff/corner-room-wraps/${encodeURIComponent(id)}`);
+}
+
+export function createCrWrap(body: { name: string; starts_on: string; ends_on: string; auto_build: boolean; auto_feature: boolean; generate: boolean }): Promise<StaffCrWrap> {
+  return apiFetch("/api/v1/staff/corner-room-wraps", { method: "POST", headers: json, body: JSON.stringify(body) });
+}
+
+export type CrWrapUpdate = {
+  version: number;
+  name?: string;
+  starts_on?: string;
+  ends_on?: string;
+  settings?: CrWrapSettings;
+  auto_build?: boolean;
+  auto_feature?: boolean;
+};
+
+export function updateCrWrap(id: string, body: CrWrapUpdate): Promise<StaffCrWrap> {
+  return apiFetch(`/api/v1/staff/corner-room-wraps/${encodeURIComponent(id)}`, { method: "PUT", headers: json, body: JSON.stringify(body) });
+}
+
+export function generateCrWrap(id: string): Promise<StaffCrWrap> {
+  return apiFetch(`/api/v1/staff/corner-room-wraps/${encodeURIComponent(id)}/generate`, { method: "POST" });
+}
+
+export function featureCrWrap(id: string, until: string | null): Promise<StaffCrWrap> {
+  return apiFetch(`/api/v1/staff/corner-room-wraps/${encodeURIComponent(id)}/feature`, { method: "POST", headers: json, body: JSON.stringify({ until }) });
+}
+
+export function unfeatureCrWrap(id: string): Promise<StaffCrWrap> {
+  return apiFetch(`/api/v1/staff/corner-room-wraps/${encodeURIComponent(id)}/unfeature`, { method: "POST" });
+}
+
+export function deleteCrWrap(id: string): Promise<void> {
+  return apiFetch(`/api/v1/staff/corner-room-wraps/${encodeURIComponent(id)}`, { method: "DELETE" });
+}

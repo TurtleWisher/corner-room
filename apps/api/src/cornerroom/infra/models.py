@@ -162,6 +162,7 @@ from cornerroom.modules.analytics.domain.models import (
     DailyEventMetrics,
     DailyTrackMetrics,
 )
+from cornerroom.modules.analytics.domain.platform_wraps import PlatformWrap, PlatformWrapCount
 from cornerroom.modules.analytics.domain.wraps import WrapCount, WrapSeason, WrapSnapshot
 
 __all__ = [
@@ -169,6 +170,8 @@ __all__ = [
     "WrapCount",
     "WrapSeason",
     "WrapSnapshot",
+    "PlatformWrap",
+    "PlatformWrapCount",
     "Artist",
     "ArtistApplication",
     "ArtistRoyaltyRate",

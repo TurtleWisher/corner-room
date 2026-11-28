@@ -414,6 +414,7 @@
   gap: 0.6rem;
 }
 .wr-well {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
@@ -426,8 +427,9 @@
     0 1px 0 rgb(255 255 255 / 0.08);
 }
 .wr-well-v {
-  overflow-wrap: anywhere;
-  font-size: 1.5rem;
+  /* A number never breaks across lines: it shrinks to fit its well instead. */
+  overflow-wrap: normal;
+  font-size: clamp(0.95rem, 26cqi, 1.5rem);
   font-weight: 800;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
@@ -485,31 +487,133 @@
   align-items: flex-start;
   gap: 0.35rem;
 }
-.wr-disc-wrap {
+/* The top song as a record half out of its sleeve (owner, 2026-11-29; `Vinyl` in wrap-cards.tsx). */
+.wr-vinyl {
   position: relative;
+  width: min(52vw, 15rem);
   margin-bottom: 0.6rem;
+  /* Room for the record that slides out to the right. */
+  margin-right: 52%;
 }
-/* A picture-CD peeking out behind the cover, rainbow-banded like the Trending Corner discs. */
-.wr-disc {
-  position: absolute;
-  top: 6%;
-  right: -26%;
-  width: 88%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, #140707 0 7%, rgb(255 255 255 / 0.6) 7.5% 9%, transparent 9.5%),
-    conic-gradient(from 20deg, #e9e9ee, #9ee7ff, #f6ece6, #fcf475, #ffb3ab, #c9c4ec, #e9e9ee);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 10px 30px rgb(0 0 0 / 0.5);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .wr-disc {
-    animation: wr-disc-out 1.1s var(--ease-corner) both, wr-spin 9s linear 1.1s infinite;
+@media (min-width: 768px) {
+  .wr-vinyl {
+    width: min(15rem, 30vh);
   }
 }
-@keyframes wr-disc-out {
+.wr-vinyl .wr-cover-xl {
+  width: 100%;
+}
+.wr-vinyl-sleeve {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(10px 0 14px rgb(0 0 0 / 0.55)) drop-shadow(0 26px 30px rgb(0 0 0 / 0.6));
+}
+/* Gloss on the sleeve: light across the top corner, a faint ring worn by the record inside. */
+.wr-vinyl-gloss {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  clip-path: polygon(10% 0, 100% 0, 100% 100%, 0 100%, 0 10%);
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 41%, rgb(255 255 255 / 0.035) 42% 44%, transparent 45%),
+    linear-gradient(135deg, rgb(255 255 255 / 0.34) 0%, rgb(255 255 255 / 0.07) 26%, transparent 46%, transparent 70%, rgb(0 0 0 / 0.2) 100%);
+  mix-blend-mode: screen;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+.wr-vinyl-record {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  width: 96%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    0 18px 34px -8px rgb(0 0 0 / 0.85),
+    0 0 0 1px rgb(0 0 0 / 0.9);
+}
+.wr-vinyl-spin {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    /* the smooth lead-in and the bands between songs */
+    radial-gradient(circle, transparent 0 35%, #050506 35.3% 36.6%, transparent 36.9%),
+    radial-gradient(circle, transparent 0 51.2%, #1f1f25 51.5% 52.6%, transparent 52.9%),
+    radial-gradient(circle, transparent 0 66.4%, #1f1f25 66.7% 67.8%, transparent 68.1%),
+    radial-gradient(circle, transparent 0 81.6%, #1f1f25 81.9% 83%, transparent 83.3%),
+    radial-gradient(circle, transparent 0 96.4%, #1c1c21 96.6% 100%),
+    /* fine grooves */
+    repeating-radial-gradient(circle, #0c0c0f 0 0.9px, #1b1b20 1.3px, #0c0c0f 1.9px),
+    #0b0b0d;
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 255 255 / 0.14),
+    inset 0 0 24px rgb(0 0 0 / 0.85);
+}
+.wr-vinyl-label {
+  position: absolute;
+  inset: 33.5%;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.55), inset 0 0 10px rgb(0 0 0 / 0.4);
+}
+.wr-vinyl-label img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wr-vinyl-hole {
+  position: absolute;
+  inset: 48.6%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #2a2a30, #050506 70%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3);
+}
+/* The light catching the grooves in two opposite wedges: it stays put while the record turns. */
+.wr-vinyl-light {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    conic-gradient(
+      from -60deg,
+      transparent 0deg,
+      rgb(255 236 222 / 0.42) 22deg,
+      transparent 44deg,
+      transparent 180deg,
+      rgb(255 236 222 / 0.28) 202deg,
+      transparent 224deg
+    ),
+    radial-gradient(circle at 32% 24%, rgb(255 255 255 / 0.12), transparent 42%);
+  -webkit-mask: radial-gradient(circle, transparent 0 34.5%, #000 35% 96.5%, transparent 97%);
+  mask: radial-gradient(circle, transparent 0 34.5%, #000 35% 96.5%, transparent 97%);
+  mix-blend-mode: screen;
+}
+.wr-root[data-world="sky"] .wr-vinyl-light {
+  background:
+    conic-gradient(
+      from -60deg,
+      transparent 0deg,
+      rgb(214 236 255 / 0.42) 22deg,
+      transparent 44deg,
+      transparent 180deg,
+      rgb(214 236 255 / 0.28) 202deg,
+      transparent 224deg
+    ),
+    radial-gradient(circle at 32% 24%, rgb(255 255 255 / 0.12), transparent 42%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-vinyl-record {
+    animation: wr-vinyl-out 1.1s var(--ease-corner) 0.2s both;
+  }
+  /* 33 1/3 rpm: one turn in 1.8 s. */
+  .wr-vinyl-spin {
+    animation: wr-spin 1.8s linear infinite;
+  }
+}
+@keyframes wr-vinyl-out {
   from {
-    transform: translateX(-40%) rotate(-90deg);
+    transform: translateX(-50%);
   }
   to {
     transform: none;
@@ -1392,123 +1496,40 @@
   }
 }
 
-/* ---------- the year as a celebration (owner, 2026-11-28; components/wrap/year-mark.tsx) ---------- */
-/* The year stands on its own line, about twice the words' size: the focus of the line. */
+/* ---------- the year (owner, 2026-11-29; components/wrap/year-mark.tsx) ---------- */
+/* Minimal: one accent colour, no glow. It stands on its own line, a little larger than the words,
+ * and flicks through typefaces at lightning speed when it arrives before landing in Archivo. */
 .wr-year {
+  position: relative;
   display: block;
-  height: 2.3em;
-  width: auto;
-  max-width: 100%;
-  aspect-ratio: 400 / 140;
-  margin: 0.14em 0 0.1em -0.04em;
-  overflow: visible;
-  --wr-y0: #ffffff;
-  --wr-y1: #fcf475;
-  --wr-y2: #ffd24a;
-  --wr-y3: #ff5a4e;
-  --wr-yside: #831515;
-  --wr-yside-front: #b21f24;
-  filter: drop-shadow(0 0 14px var(--wr-glow));
+  width: fit-content;
+  margin: 0.08em 0 0.04em;
+  font-size: 1.45em;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  color: var(--wr-accent);
+  text-shadow: none;
+  font-variant-numeric: lining-nums tabular-nums;
 }
-.wr-root[data-world="sky"] .wr-year {
-  --wr-y0: #ffffff;
-  --wr-y1: #bbedfe;
-  --wr-y2: #8fe0f7;
-  --wr-y3: #53c8ea;
-  --wr-yside: #2e2860;
-  --wr-yside-front: #4f4789;
-}
-.wr-year-text {
+.wr-year-hold {
+  display: block;
+  visibility: hidden;
   font-family: var(--font-ui);
-  font-weight: 900;
-  font-stretch: 125%;
-  font-size: 118px;
-  letter-spacing: 0;
+  font-weight: 700;
+  font-stretch: 112%;
+  white-space: nowrap;
 }
-.wr-year-f0 {
-  stop-color: var(--wr-y0);
+.wr-year-live {
+  position: absolute;
+  inset: 0 auto auto 0;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-stretch: 112%;
 }
-.wr-year-f1 {
-  stop-color: var(--wr-y1);
-}
-.wr-year-f2 {
-  stop-color: var(--wr-y2);
-}
-.wr-year-f3 {
-  stop-color: var(--wr-y3);
-}
-.wr-year-side {
-  fill: color-mix(in srgb, var(--wr-yside-front) calc(100% - var(--d) * 12%), var(--wr-yside));
-}
-.wr-year-face {
-  stroke: rgb(255 255 255 / 0.55);
-  stroke-width: 1.2;
-  paint-order: stroke;
-}
-.wr-year-bulbs {
-  fill: none;
-  stroke: var(--wr-y0);
-  stroke-width: 4.2;
-  stroke-linecap: round;
-  stroke-dasharray: 0 11;
-  filter: drop-shadow(0 0 3px var(--wr-y1));
-  opacity: 0.95;
-}
-.wr-year-sheen {
-  opacity: 0;
-}
-.wr-year-spark {
-  fill: var(--wr-y0);
-  filter: drop-shadow(0 0 4px var(--wr-y1));
-  transform-box: fill-box;
-  transform-origin: center;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .wr-year-bulbs {
-    animation: wr-year-chase 0.9s linear infinite;
-  }
-  .wr-year-sheen {
-    animation: wr-year-sheen 3.6s var(--ease-corner) 0.6s infinite;
-  }
-  .wr-year-spark {
-    animation: wr-year-twinkle 2.4s ease-in-out infinite both;
-  }
-  .wr-slot > .wr-card .wr-year {
-    animation: wr-year-in 0.9s cubic-bezier(0.2, 1.5, 0.4, 1) 0.2s both;
-  }
-}
-@keyframes wr-year-chase {
-  to {
-    stroke-dashoffset: -11;
-  }
-}
-@keyframes wr-year-sheen {
-  0% {
-    opacity: 0.9;
-    transform: skewX(-18deg) translateX(0);
-  }
-  45%,
-  100% {
-    opacity: 0.9;
-    transform: skewX(-18deg) translateX(620px);
-  }
-}
-@keyframes wr-year-twinkle {
-  0%,
-  100% {
-    opacity: 0.15;
-    transform: scale(0.4) rotate(0deg);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.1) rotate(45deg);
-  }
-}
-@keyframes wr-year-in {
-  from {
-    opacity: 0;
-    transform: scale(0.5) rotate(-6deg);
-  }
+/* While it flashes it is a touch brighter; landed it settles to the accent. */
+.wr-year-live[data-landed="false"] {
+  color: #f6ece6;
 }
 .wr-share-making {
   position: absolute;
@@ -1522,4 +1543,165 @@
   font-weight: 700;
   color: #140707;
   background: #fcf475;
+}
+
+/* ---------- Corner Room Wrap on the home page (owner, 2026-11-29; components/home/corner-room-wrap-feature.tsx) ---------- */
+.crw-feature-wrap {
+  padding-top: 1.5rem;
+}
+.crw-feature {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem 1.5rem;
+  padding: 1.25rem 1.25rem 1.25rem 0;
+  color: var(--cr-fg, #f6ece6);
+  text-decoration: none;
+  --wr-accent: #fcf475;
+}
+@media (min-width: 900px) {
+  .crw-feature {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    padding-right: 1.75rem;
+  }
+}
+/* A ticket stub on the left edge, its words running up the stub. */
+.crw-feature-ticket {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  margin: -1.25rem 0;
+  background: #fcf475;
+  color: #140707;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  -webkit-mask: radial-gradient(circle at 100% 50%, transparent 0.55rem, #000 0.6rem);
+  mask: radial-gradient(circle at 100% 50%, transparent 0.55rem, #000 0.6rem);
+}
+.crw-feature-ticket span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+.crw-feature-main {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.crw-feature-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fcf475;
+}
+.crw-feature-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5em;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  line-height: 1;
+}
+.crw-feature-title .wr-year {
+  display: inline-block;
+  font-size: 1em;
+  margin: 0;
+}
+.crw-feature-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  font-size: 0.875rem;
+  color: var(--cr-fg-muted, #e9c9bd);
+}
+.crw-feature-numbers b {
+  font-family: var(--font-ui);
+  font-weight: 800;
+  color: var(--cr-fg, #f6ece6);
+  font-variant-numeric: tabular-nums;
+}
+.crw-feature-song {
+  display: none;
+}
+@media (min-width: 900px) {
+  .crw-feature-song {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 18rem;
+  }
+}
+.crw-feature-cover {
+  width: 3.5rem;
+  flex: none;
+}
+.crw-feature-song-text {
+  display: grid;
+  min-width: 0;
+}
+.crw-feature-song-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cr-fg-muted, #e9c9bd);
+}
+.crw-feature-song-title,
+.crw-feature-song-act {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crw-feature-song-title {
+  font-weight: 700;
+}
+.crw-feature-song-act {
+  font-size: 0.8125rem;
+  color: var(--cr-fg-muted, #e9c9bd);
+}
+.crw-feature-go {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  justify-self: start;
+  padding: 0.55rem 1rem;
+  font-weight: 700;
+  color: #140707;
+  background: #fcf475;
+}
+@media (min-width: 900px) {
+  .crw-feature-go {
+    grid-column: auto;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .crw-feature-go svg {
+    transition: transform 200ms var(--ease-corner);
+  }
+  .crw-feature:hover .crw-feature-go svg,
+  .crw-feature:focus-visible .crw-feature-go svg {
+    transform: translateX(3px);
+  }
+}
+
+/* Facts on the staff Corner Room Wrap page: label over value, in a wrapping grid. */
+.wre-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem 1.25rem;
+}
+.wre-facts dt {
+  font-size: 0.75rem;
+  color: var(--cr-fg-muted);
+}
+.wre-facts dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }

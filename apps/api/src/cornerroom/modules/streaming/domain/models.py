@@ -90,6 +90,8 @@ class Listen(UUIDPrimaryKeyMixin, Base):
         UniqueConstraint("user_id", "session_id", name="uq_listens_user_session"),
         Index("ix_listens_track_id", "track_id"),
         Index("ix_listens_user_track_day", "user_id", "track_id", "listen_day"),
+        # The Corner Room Wrap engine reads listens by day across everyone (D-WRAP-02).
+        Index("ix_listens_listen_day", "listen_day"),
         {"schema": "streaming"},
     )
 
