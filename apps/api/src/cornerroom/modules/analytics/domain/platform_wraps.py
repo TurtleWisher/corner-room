@@ -56,6 +56,20 @@ MAX_BUILD_ATTEMPTS = 3
 TOP_DEFAULT = 10
 NEW_RELEASES_LISTED = 6
 
+# Listen counting began with the 2026-10-27 release (D-LISTEN-01). Songs already out carry the plays
+# they had before that as one number each (D-LISTEN-02), which the song page adds to its count.
+LISTENS_COUNTED_FROM = date(2026, 10, 27)
+
+
+def earlier_plays_in(starts_on: date, ends_on: date, first_out: date | None) -> bool:
+    """Whether a song's plays from before counting began belong to a period (owner, 2026-11-29: a
+    Wrap's numbers must match the song page). They were played between the day the song came out
+    and the day before counting began, so they count when the period reaches into that time."""
+    last_uncounted = LISTENS_COUNTED_FROM - timedelta(days=1)
+    if starts_on > last_uncounted:
+        return False
+    return first_out is None or ends_on >= first_out
+
 DEFAULT_SETTINGS: dict[str, Any] = {
     "tagline": "Corner Room's year in music",
     "intro": "Everyone who listened, bought, gave and showed up. This is what Corner Room sounded like.",
@@ -221,6 +235,22 @@ def wants_refresh(w: PlatformWrap, now: datetime, today: date) -> bool:
     )
 
 
+# The engine's own version, kept with the numbers it builds. Numbers from an older engine are built
+# again by themselves (2, owner 2026-11-29: plays from before counting began, and songs and releases
+# bought together, so a Wrap matches the song pages).
+ENGINE_VERSION = 2
+
+
+def wants_new_engine(w: PlatformWrap) -> bool:
+    """Kept numbers from an older engine: build them again, once (a failed build stays FAILED)."""
+    return (
+        w.deleted_at is None
+        and w.build_state == IDLE
+        and w.stats is not None
+        and int((w.stats or {}).get("engine") or 1) < ENGINE_VERSION
+    )
+
+
 def build_is_stale(w: PlatformWrap, now: datetime) -> bool:
     """A build that started and never finished (the worker stopped): take it again."""
     return w.build_state == BUILDING and (w.build_started_at is None or now - w.build_started_at >= timedelta(minutes=STALE_BUILD_MINUTES))
@@ -263,19 +293,25 @@ def check_numbers(stats: dict[str, Any]) -> list[dict[str, Any]]:
     """Every total that can be counted two ways must agree. The engine refuses to keep numbers that
     fail any of these, so a Wrap never shows something that doesn't add up."""
     listens = int(stats.get("listens") or 0)
+    # Hours, weekdays, months and days only exist for listens counted one by one; plays from before
+    # counting began are one number per song (D-LISTEN-02) and have no time of their own.
+    counted = int(stats.get("counted_listens", listens) or 0)
+    earlier = int(stats.get("earlier_plays") or 0)
     listeners = int(stats.get("listeners") or 0)
     out: list[dict[str, Any]] = []
 
     def add(key: str, ok: bool, words: str) -> None:
         out.append({"key": key, "ok": bool(ok), "words": words})
 
-    add("HOURS", sum(stats.get("hours") or []) == listens, "Listens by hour add up to every listen")
-    add("WEEKDAYS", sum(stats.get("weekdays") or []) == listens, "Listens by weekday add up to every listen")
-    add("MONTHS", sum(m["listens"] for m in stats.get("months") or []) == listens, "Listens by month add up to every listen")
+    add("EARLIER", earlier >= 0 and counted + earlier == listens, "Counted listens and earlier plays add up to every listen")
+    add("HOURS", sum(stats.get("hours") or []) == counted, "Listens by hour add up to every counted listen")
+    add("WEEKDAYS", sum(stats.get("weekdays") or []) == counted, "Listens by weekday add up to every counted listen")
+    add("MONTHS", sum(m["listens"] for m in stats.get("months") or []) == counted, "Listens by month add up to every counted listen")
     songs = stats.get("top_songs") or []
     add(
         "TOP_SONGS",
-        all(s["listens"] <= listens and s["listeners"] <= listeners for s in songs)
+        sum(s["listens"] for s in songs) <= listens
+        and all(s["listeners"] <= listeners and 0 <= int(s.get("earlier") or 0) <= s["listens"] for s in songs)
         and all(songs[i]["listens"] >= songs[i + 1]["listens"] for i in range(len(songs) - 1)),
         "Top songs are in order and within the totals",
     )
@@ -294,14 +330,20 @@ def check_numbers(stats: dict[str, Any]) -> list[dict[str, Any]]:
         "Each month's song is within that month's listens",
     )
     busiest = stats.get("busiest_day")
-    add("BUSIEST_DAY", busiest is None or busiest["listens"] <= listens, "The busiest day is within the total")
+    add("BUSIEST_DAY", busiest is None or busiest["listens"] <= counted, "The busiest day is within the total")
     add(
         "LISTENERS",
-        int(stats.get("new_listeners") or 0) <= listeners and listeners <= listens and int(stats.get("songs") or 0) <= listens,
+        int(stats.get("new_listeners") or 0) <= listeners and listeners <= counted and int(stats.get("songs") or 0) <= listens,
         "New listeners, listeners and songs are within the totals",
     )
     bought = stats.get("bought") or {}
-    add("BOUGHT", int(bought.get("buyers") or 0) <= int(bought.get("orders") or 0), "Every buyer has an order")
+    add(
+        "BOUGHT",
+        int(bought.get("buyers") or 0) <= int(bought.get("orders") or 0)
+        and int(bought.get("items", 0) or 0) == int(bought.get("songs") or 0) + int(bought.get("releases") or 0)
+        and int((bought.get("most_bought") or {}).get("count") or 0) <= int(bought.get("items", 0) or 0),
+        "Every buyer has an order, and songs and releases add up",
+    )
     events = stats.get("events") or {}
     add("EVENTS", int(events.get("checked_in") or 0) <= int(events.get("tickets") or 0), "Check-ins are within tickets")
     add("PERIOD", all(stats.get("period", {}).get(k) for k in ("starts_on", "ends_on")), "The numbers carry their period")
@@ -318,8 +360,10 @@ def cards_for(settings: dict[str, Any], stats: dict[str, Any]) -> list[dict[str,
         if key in ("INTRO", "SUMMARY"):
             return True
         listens = stats.get("listens", 0) > 0
-        if key in ("LISTENING", "CLOCK"):
+        if key == "LISTENING":
             return listens
+        if key == "CLOCK":
+            return stats.get("counted_listens", stats.get("listens", 0)) > 0
         if key == "TOP_SONG":
             return bool(stats.get("top_songs"))
         if key == "TOP_SONGS":

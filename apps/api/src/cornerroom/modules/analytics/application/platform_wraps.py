@@ -70,61 +70,82 @@ class WrapEngine:
         in_period = and_(Listen.listen_day >= starts_on, Listen.listen_day <= ends_on)
         act = func.coalesce(Track.primary_artist_id, Track.primary_band_id)
 
-        listens, ms, listeners, songs, acts = (
+        # Plays from before counting began (D-LISTEN-02), per song, when they belong to the period.
+        earlier = await self._earlier_plays(starts_on, ends_on)
+
+        ms, listeners = (
             await s.execute(
-                select(
-                    func.count(),
-                    func.coalesce(func.sum(Listen.listened_ms), 0),
-                    func.count(func.distinct(Listen.user_id)),
-                    func.count(func.distinct(Listen.track_id)),
-                    func.count(func.distinct(act)),
-                )
-                .select_from(Listen)
-                .join(Track, Track.id == Listen.track_id)
-                .where(in_period)
+                select(func.coalesce(func.sum(Listen.listened_ms), 0), func.count(func.distinct(Listen.user_id))).where(in_period)
             )
         ).one()
+
+        # Every song heard in the period, counted listens and earlier plays together, the way the
+        # song page counts them; then the top of that list.
+        n = func.count().label("n")
+        per_song: dict[Any, dict[str, Any]] = {}
+        for t, a, c, u, m in (
+            await s.execute(
+                select(Listen.track_id, act, n, func.count(func.distinct(Listen.user_id)), func.coalesce(func.sum(Listen.listened_ms), 0))
+                .join(Track, Track.id == Listen.track_id)
+                .where(in_period)
+                .group_by(Listen.track_id, act)
+            )
+        ).all():
+            per_song[t] = {"act": a, "counted": int(c), "listeners": int(u), "ms": int(m), "earlier": 0}
+        for t, (before, a) in earlier.items():
+            row = per_song.setdefault(t, {"act": a, "counted": 0, "listeners": 0, "ms": 0, "earlier": 0})
+            row["earlier"] = before
+        counted = sum(r["counted"] for r in per_song.values())
+        earlier_total = sum(r["earlier"] for r in per_song.values())
         stats: dict[str, Any] = {
-            "listens": int(listens),
+            "listens": counted + earlier_total,
+            "counted_listens": counted,
+            "earlier_plays": earlier_total,
+            "counting_began": rules.LISTENS_COUNTED_FROM,
             "minutes": int(ms) // 60_000,
             "listeners": int(listeners),
-            "songs": int(songs),
-            "acts": int(acts),
+            "songs": len(per_song),
+            "acts": len({r["act"] for r in per_song.values() if r["act"] is not None}),
         }
 
-        n = func.count().label("n")
-        song_rows = (
-            await s.execute(
-                select(Listen.track_id, n, func.count(func.distinct(Listen.user_id)), func.coalesce(func.sum(Listen.listened_ms), 0))
-                .where(in_period)
-                .group_by(Listen.track_id)
-                .order_by(n.desc(), func.sum(Listen.listened_ms).desc(), Listen.track_id)
-                .limit(top)
-            )
-        ).all()
+        ranked_songs = sorted(per_song.items(), key=lambda kv: (-(kv[1]["counted"] + kv[1]["earlier"]), -kv[1]["ms"], str(kv[0])))
         stats["top_songs"] = [
-            {"track_id": t, "listens": int(c), "listeners": int(u), "minutes": int(m) // 60_000} for t, c, u, m in song_rows
+            {
+                "track_id": t,
+                "listens": r["counted"] + r["earlier"],
+                "earlier": r["earlier"],
+                "listeners": r["listeners"],
+                "minutes": r["ms"] // 60_000,
+            }
+            for t, r in ranked_songs[:top]
         ]
 
-        act_rows = (
+        per_act: dict[Any, dict[str, Any]] = {}
+        for a, c, u in (
             await s.execute(
-                select(act.label("act"), n, func.count(func.distinct(Listen.user_id)), func.count(func.distinct(Listen.track_id)))
+                select(act.label("act"), n, func.count(func.distinct(Listen.user_id)))
                 .select_from(Listen)
                 .join(Track, Track.id == Listen.track_id)
                 .where(in_period, act.is_not(None))
                 .group_by(literal_column("act"))
-                .order_by(n.desc(), literal_column("act"))
-                .limit(top)
             )
-        ).all()
-        stats["top_acts"] = [{"act_id": a, "listens": int(c), "listeners": int(u), "songs": int(k)} for a, c, u, k in act_rows]
+        ).all():
+            per_act[a] = {"listens": int(c), "listeners": int(u), "songs": 0}
+        for r in per_song.values():
+            if r["act"] is None:
+                continue
+            row = per_act.setdefault(r["act"], {"listens": 0, "listeners": 0, "songs": 0})
+            row["listens"] += r["earlier"]
+            row["songs"] += 1
+        ranked_acts = sorted(per_act.items(), key=lambda kv: (-kv[1]["listens"], str(kv[0])))
+        stats["top_acts"] = [{"act_id": a, **r} for a, r in ranked_acts[:top]]
 
         hour = func.extract("hour", func.timezone(DHAKA_TZ, Listen.counted_at))
         hours = [0] * 24
         for h, c in (await s.execute(select(hour, func.count()).where(in_period).group_by(hour))).all():
             hours[int(h)] = int(c)
         stats["hours"] = hours
-        stats["peak_hour"] = max(range(24), key=lambda i: (hours[i], -i)) if stats["listens"] else None
+        stats["peak_hour"] = max(range(24), key=lambda i: (hours[i], -i)) if counted else None
         stats["day_part"] = personal.day_part(hours)
 
         dow = func.extract("isodow", Listen.listen_day)
@@ -193,7 +214,7 @@ class WrapEngine:
         ).first()
         stats["breakout"] = {"act_id": breakout[0], "new_listeners": int(breakout[1])} if breakout else None
 
-        stats["new_music"] = await self._new_music(starts_on, ends_on, lo, hi, in_period)
+        stats["new_music"] = await self._new_music(lo, hi, in_period, earlier)
         stats["bought"] = await self._bought(lo, hi)
         stats["events"] = await self._events(lo, hi)
         stats["gifts"] = await self._gifts(lo, hi)
@@ -201,14 +222,40 @@ class WrapEngine:
         stats["previews"] = await self._previews(lo, hi)
         await self._name_everything(stats)
         stats["period"] = {"starts_on": starts_on, "ends_on": ends_on}
+        stats["engine"] = rules.ENGINE_VERSION
         return personal.jsonable(stats)
 
-    async def _new_music(self, starts_on: date, ends_on: date, lo: datetime, hi: datetime, in_period: Any) -> dict[str, Any]:
+    async def _earlier_plays(self, starts_on: date, ends_on: date) -> dict[Any, tuple[int, Any]]:
+        """Each song's plays from before counting began, with its act, when they belong to the period
+        (`earlier_plays_in`: from the day the song first came out to the day before counting)."""
+        from cornerroom.modules.music.domain.models import Release, ReleaseTrack, Track
+
+        out_on = and_(Release.id == ReleaseTrack.release_id, Release.status == "RELEASED", Release.deleted_at.is_(None))
+        rows = (
+            await self.session.execute(
+                select(
+                    Track.id,
+                    Track.listens_before_counting,
+                    func.coalesce(Track.primary_artist_id, Track.primary_band_id),
+                    func.min(Release.release_at),
+                )
+                .outerjoin(ReleaseTrack, ReleaseTrack.track_id == Track.id)
+                .outerjoin(Release, out_on)
+                .where(Track.listens_before_counting > 0)
+                .group_by(Track.id)
+            )
+        ).all()
+        return {
+            t: (int(before), a)
+            for t, before, a, first in rows
+            if rules.earlier_plays_in(starts_on, ends_on, personal.dhaka_day(first) if first else None)
+        }
+
+    async def _new_music(self, lo: datetime, hi: datetime, in_period: Any, earlier: dict[Any, tuple[int, Any]]) -> dict[str, Any]:
         from cornerroom.modules.music.domain.models import Release, ReleaseTrack
         from cornerroom.modules.streaming.domain.models import Listen
 
         out_now = and_(Release.status == "RELEASED", Release.deleted_at.is_(None), Release.release_at >= lo, Release.release_at < hi)
-        count = int((await self.session.execute(select(func.count()).select_from(Release).where(out_now))).scalar_one())
         listened = func.count(Listen.id).label("listened")
         rows = (
             await self.session.execute(
@@ -217,15 +264,29 @@ class WrapEngine:
                 .outerjoin(Listen, and_(Listen.track_id == ReleaseTrack.track_id, in_period))
                 .where(out_now)
                 .group_by(Release.id)
-                .order_by(listened.desc(), Release.release_at.desc(), Release.id)
-                .limit(rules.NEW_RELEASES_LISTED)
             )
         ).all()
+        # A new release's songs may carry plays from before counting began too (D-LISTEN-02).
+        extra: dict[Any, int] = {}
+        if earlier and rows:
+            for r, t in (
+                await self.session.execute(
+                    select(ReleaseTrack.release_id, ReleaseTrack.track_id).where(
+                        ReleaseTrack.release_id.in_([row[0] for row in rows]), ReleaseTrack.track_id.in_(list(earlier))
+                    )
+                )
+            ).all():
+                extra[r] = extra.get(r, 0) + earlier[t][0]
+        listed = sorted(
+            ({"row": row, "listens": int(row[5]) + extra.get(row[0], 0)} for row in rows),
+            key=lambda x: (-x["listens"], -x["row"][4].timestamp(), str(x["row"][0])),
+        )
         return {
-            "releases": count,
+            "releases": len(rows),
             "list": [
-                {"release_id": r, "title": t, "act_id": a or b, "released_on": personal.dhaka_day(at), "listens": int(c)}
-                for r, t, a, b, at, c in rows
+                {"release_id": r, "title": t, "act_id": a or b, "released_on": personal.dhaka_day(at), "listens": x["listens"]}
+                for x in listed[: rules.NEW_RELEASES_LISTED]
+                for r, t, a, b, at, _ in [x["row"]]
             ],
         }
 
@@ -269,8 +330,10 @@ class WrapEngine:
             )
         ).first()
         return {
+            # Songs bought on their own and releases bought; together, every time music was bought.
             "songs": int(songs),
             "releases": int(releases),
+            "items": int(songs) + int(releases),
             "orders": int(orders),
             "buyers": int(buyers),
             "preorders": int(preorders),
@@ -762,7 +825,7 @@ class PlatformWrapService:
 
     async def queue_due(self) -> int:
         """Wraps that should build by themselves now: periods that ended, featured ones to refresh,
-        and builds the worker dropped. Returns how many were queued."""
+        numbers from an older engine, and builds the worker dropped. Returns how many were queued."""
         now = _now()
         today = personal.dhaka_day(now)
         wraps = (
@@ -780,7 +843,7 @@ class PlatformWrapService:
                 else:
                     w.build_state = rules.QUEUED
                     queued += 1
-            elif rules.wants_auto_build(w, today) or rules.wants_refresh(w, now, today):
+            elif rules.wants_auto_build(w, today) or rules.wants_refresh(w, now, today) or rules.wants_new_engine(w):
                 self._queue(w)
                 queued += 1
         await self.session.flush()

@@ -38,6 +38,19 @@ FEATURES: Final[list[dict]] = [
         "updates": [
             {
                 "date": "2026-11-29",
+                "kind": "FIXED",
+                "title": "Corner Room's Wrap counts like the song pages",
+                "details": (
+                    "A song's listens in Corner Room's Wrap now add the plays it had before listens were counted one by "
+                    "one, as its song page does, whenever the period reaches back before that day; the cards say how "
+                    "many of them there are. Music bought is now one total, every time music was bought, with releases "
+                    "and songs bought on their own beside it, so a release bought many times no longer reads as 0 "
+                    "songs bought. The song of the year's record stays inside its card on every screen. Wraps already "
+                    "made are counted again by themselves."
+                ),
+            },
+            {
+                "date": "2026-11-29",
                 "kind": "NEW",
                 "title": "Corner Room's own Wrap, built by an engine",
                 "details": (

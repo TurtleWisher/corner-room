@@ -17,7 +17,7 @@ export const CR_CARD_WORDS: Record<CrWrapCardKey, { name: string; headline: stri
   MONTHS: { name: "Months", headline: "The year, month by month", about: "Listens per month and each month's song." },
   BUSIEST_DAY: { name: "Busiest day", headline: "The day we listened most", about: "The busiest day and the busiest day of the week." },
   COMMUNITY: { name: "Community", headline: "More of us", about: "New listeners, new accounts and follows." },
-  COLLECTION: { name: "Collection", headline: "Music people kept", about: "Songs and releases bought, buyers and pre-orders. Never money." },
+  COLLECTION: { name: "Collection", headline: "Music people kept", about: "Every time music was bought, as releases and songs on their own, buyers and pre-orders. Never money." },
   EVENTS: { name: "Events", headline: "Nights out", about: "Events held, tickets and check-ins." },
   GIFTS: { name: "Gifts", headline: "Music passed on", about: "Fan gifts and music gifts given." },
   SUMMARY: { name: "The Wrap", headline: "Corner Room Wrap {year}", about: "Everything on one card." },
@@ -56,6 +56,25 @@ export function busiestWeekday(weekdays: number[]): { name: string; listens: num
 
 export function dayLabel(day: string): string {
   return new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+}
+
+/** "27 October 2026": the day listen counting began, as the cards name it. */
+export function countingDay(day: string | null | undefined): string {
+  if (!day) return "Not available";
+  return new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** The line under a total that holds plays from before counting began (D-LISTEN-02); null when
+ * there are none, so the card says nothing extra. */
+export function earlierLine(earlier: number | null | undefined, began: string | null | undefined): string | null {
+  if (!earlier) return null;
+  return `Includes ${formatCount(earlier)} ${earlier === 1 ? "play" : "plays"} from before listen counting began on ${countingDay(began)}.`;
+}
+
+/** Every time music was bought: songs bought on their own plus releases. Wraps built before
+ * 2026-11-29 have no `items`, so the two server counts are added for them. */
+export function boughtTimes(bought: CrWrapStats["bought"]): number {
+  return bought.items ?? bought.songs + bought.releases;
 }
 
 /** A share of a whole, as a whole percent for words ("62%"); never above 100. */
