@@ -38,7 +38,7 @@ def _stats(**kw) -> dict:
         "top_songs": [{"listens": 6, "listeners": 3}, {"listens": 4, "listeners": 2}],
         "top_acts": [{"listens": 10, "listeners": 3}],
         "busiest_day": {"day": "2026-02-01", "listens": 5},
-        "bought": {"orders": 2, "buyers": 2}, "events": {"tickets": 3, "checked_in": 1},
+        "bought": {"orders": 2, "buyers": 2, "songs": 0, "releases": 3, "items": 3}, "events": {"tickets": 3, "checked_in": 1},
         "period": {"starts_on": "2026-01-01", "ends_on": "2026-02-28"},
     }
     base.update(kw)
@@ -57,6 +57,29 @@ def test_the_engine_refuses_numbers_that_dont_add_up() -> None:
     assert not rules.checks_passed([])
 
 
+def test_earlier_plays_count_like_the_song_page() -> None:
+    # Chaya Pore's plays before counting began (D-LISTEN-02) sit before 2026-10-27.
+    out = date(2026, 3, 1)
+    assert rules.earlier_plays_in(date(2026, 1, 1), date(2026, 12, 31), out)
+    assert rules.earlier_plays_in(date(2026, 10, 26), date(2026, 12, 31), out)
+    assert not rules.earlier_plays_in(rules.LISTENS_COUNTED_FROM, date(2026, 12, 31), out)
+    assert not rules.earlier_plays_in(date(2026, 1, 1), date(2026, 2, 28), out)
+    assert rules.earlier_plays_in(date(2025, 1, 1), date(2025, 1, 2), None)
+    # Hours, weekdays and months hold counted listens only; the total adds the earlier plays.
+    with_earlier = _stats(listens=651, counted_listens=10, earlier_plays=641, top_songs=[{"listens": 645, "earlier": 641, "listeners": 3}])
+    assert rules.checks_passed(rules.check_numbers(with_earlier))
+    wrong = rules.check_numbers({**with_earlier, "earlier_plays": 640})
+    assert [c["key"] for c in wrong if not c["ok"]] == ["EARLIER"]
+    too_many = rules.check_numbers({**with_earlier, "top_songs": [{"listens": 645, "earlier": 700, "listeners": 3}]})
+    assert [c["key"] for c in too_many if not c["ok"]] == ["TOP_SONGS"]
+    # Songs and releases bought add up to every time music was bought.
+    bad_bought = rules.check_numbers(_stats(bought={"orders": 2, "buyers": 2, "songs": 1, "releases": 3, "items": 3}))
+    assert [c["key"] for c in bad_bought if not c["ok"]] == ["BOUGHT"]
+    # Only earlier plays: no clock, since they have no time of day.
+    cards = [c["key"] for c in rules.cards_for(rules.DEFAULT_SETTINGS, {"listens": 641, "counted_listens": 0, "top_songs": [{}]})]
+    assert "LISTENING" in cards and "CLOCK" not in cards
+
+
 def test_when_the_engine_builds_by_itself() -> None:
     # The period ended and the numbers aren't final: build once.
     assert rules.wants_auto_build(_w(), TODAY)
@@ -69,6 +92,11 @@ def test_when_the_engine_builds_by_itself() -> None:
     assert rules.wants_refresh(_w(**running, built_at=NOW - timedelta(hours=rules.REFRESH_HOURS)), NOW, TODAY)
     assert not rules.wants_refresh(_w(**running, built_at=NOW - timedelta(hours=1)), NOW, TODAY)
     assert not rules.wants_refresh(_w(featured=True, built_at=NOW - timedelta(days=9)), NOW, TODAY)
+    # Numbers from an older engine are built again by themselves, once.
+    assert rules.wants_new_engine(_w(stats=_stats()))
+    assert not rules.wants_new_engine(_w(stats=_stats(engine=rules.ENGINE_VERSION)))
+    assert not rules.wants_new_engine(_w(stats=None))
+    assert not rules.wants_new_engine(_w(stats=_stats(), build_state=rules.FAILED))
     # A build the worker dropped is taken again.
     assert rules.build_is_stale(_w(build_state=rules.BUILDING, build_started_at=NOW - timedelta(minutes=rules.STALE_BUILD_MINUTES)), NOW)
     assert not rules.build_is_stale(_w(build_state=rules.BUILDING, build_started_at=NOW - timedelta(minutes=1)), NOW)
@@ -221,3 +249,45 @@ async def test_admins_generate_feature_and_replace_corner_room_wraps(client: Asy
 
     assert (await client.delete(f"/api/v1/staff/corner-room-wraps/{oid}", headers=bearer(admin))).status_code == 204
     assert (await client.get("/api/v1/corner-room-wrap")).json() == {"item": None}
+
+
+@pytest.mark.postgres
+@pytest.mark.asyncio
+async def test_the_engine_counts_plays_from_before_counting_like_the_song_page(client: AsyncClient) -> None:
+    """Owner, 2026-11-29: Chaya Pore's Wrap count was below its song page. The song page adds the plays
+    from before counting began (D-LISTEN-02); a period reaching back before that adds them too."""
+    from sqlalchemy import update
+
+    from cornerroom.infra.db import get_session_factory
+    from cornerroom.modules.music.domain.models import Track
+
+    admin, orgs = await _orgs(client)
+    _rid, track, _o, _a = await _released(client, admin, orgs["LABEL"], "crw-early@example.com", "Early Act")
+    fan = await register_and_login(client, "crw-early-fan@example.com")
+    now = datetime.now(UTC)
+    await _listen(fan["user"]["id"], track, now - timedelta(days=1))
+    async with get_session_factory()() as session:
+        await session.execute(update(Track).where(Track.id == track).values(listens_before_counting=641))
+        await session.commit()
+    today = now.astimezone(D).date()
+
+    async def built(starts_on: date) -> dict:
+        made = await client.post(
+            "/api/v1/staff/corner-room-wraps", headers=bearer(admin),
+            json={"name": f"Early {starts_on}", "starts_on": str(starts_on), "ends_on": str(today)},
+        )
+        assert made.status_code == 201, made.text
+        await _run_engine()
+        got = (await client.get(f"/api/v1/staff/corner-room-wraps/{made.json()['id']}", headers=bearer(admin))).json()
+        assert got["checks_passed"] is True, got["checks"]
+        return got["stats"]
+
+    whole = await built(date(2026, 1, 1))
+    song = next(x for x in whole["top_songs"] if x["track_id"] == track)
+    assert song["listens"] == 642 and song["earlier"] == 641 and song["listeners"] == 1
+    assert whole["earlier_plays"] >= 641 and whole["listens"] == whole["counted_listens"] + whole["earlier_plays"]
+    assert whole["counting_began"] == "2026-10-27"
+
+    since = await built(rules.LISTENS_COUNTED_FROM)
+    song = next(x for x in since["top_songs"] if x["track_id"] == track)
+    assert song["listens"] == 1 and song["earlier"] == 0

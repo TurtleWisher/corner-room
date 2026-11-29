@@ -10,7 +10,17 @@ import type * as React from "react";
 
 import { ActPicture, Big, SongCover, Stat, Vinyl, Words } from "@/components/wrap/wrap-cards";
 import type { CrWrap, CrWrapCard, CrWrapStats } from "@/features/wraps/api";
-import { CR_CARD_WORDS, busiestWeekday, crFill, crHeadline, dayLabel, percentOf } from "@/lib/corner-room-wrap-view";
+import {
+  CR_CARD_WORDS,
+  boughtTimes,
+  busiestWeekday,
+  countingDay,
+  crFill,
+  crHeadline,
+  dayLabel,
+  earlierLine,
+  percentOf,
+} from "@/lib/corner-room-wrap-view";
 import { coverUrl } from "@/lib/cover-view";
 import { formatCount } from "@/lib/format/count";
 import { DAY_PART_WORDS, barHeights, biggestMonth, hourLabel, monthLabel, plural } from "@/lib/wrap-view";
@@ -48,6 +58,9 @@ const BODIES: Record<CrWrapCard["key"], Body> = {
         <Stat label={stats.songs === 1 ? "song" : "songs"} value={formatCount(stats.songs)} />
       </div>
       <p className="wr-lede">From {plural(stats.acts, "act")}, heard all the way through and counted.</p>
+      {earlierLine(stats.earlier_plays, stats.counting_began) ? (
+        <p className="wr-meta">{earlierLine(stats.earlier_plays, stats.counting_began)}</p>
+      ) : null}
     </div>
   ),
   TOP_SONG: ({ stats }) => {
@@ -59,9 +72,16 @@ const BODIES: Record<CrWrapCard["key"], Body> = {
           {song.title ?? "Not available"}
         </Link>
         <p className="wr-song-act">{song.act ?? "Not available"}</p>
-        <p className="wr-meta">
-          {plural(song.listens, "listen")} from {plural(song.listeners, "listener")}
-        </p>
+        {song.earlier ? (
+          <p className="wr-meta">
+            {plural(song.listens, "listen")}, {formatCount(song.earlier)} of them before counting began on{" "}
+            {countingDay(stats.counting_began)}
+          </p>
+        ) : (
+          <p className="wr-meta">
+            {plural(song.listens, "listen")} from {plural(song.listeners, "listener")}
+          </p>
+        )}
       </div>
     );
   },
@@ -226,9 +246,14 @@ const BODIES: Record<CrWrapCard["key"], Body> = {
     const most = stats.bought.most_bought;
     return (
       <div className="wr-stack">
+        <Big value={boughtTimes(stats.bought)} unit={boughtTimes(stats.bought) === 1 ? "time music was bought" : "times music was bought"} />
         <div className="wr-wells">
-          <Stat label={stats.bought.songs === 1 ? "song bought" : "songs bought"} value={formatCount(stats.bought.songs)} />
-          <Stat label={stats.bought.releases === 1 ? "release bought" : "releases bought"} value={formatCount(stats.bought.releases)} />
+          {stats.bought.releases ? (
+            <Stat label={stats.bought.releases === 1 ? "release" : "releases"} value={formatCount(stats.bought.releases)} />
+          ) : null}
+          {stats.bought.songs ? (
+            <Stat label={stats.bought.songs === 1 ? "song on its own" : "songs on their own"} value={formatCount(stats.bought.songs)} />
+          ) : null}
           <Stat label={stats.bought.buyers === 1 ? "buyer" : "buyers"} value={formatCount(stats.bought.buyers)} />
         </div>
         {stats.bought.preorders ? <p className="wr-meta">{plural(stats.bought.preorders, "pre-order")} before release day.</p> : null}

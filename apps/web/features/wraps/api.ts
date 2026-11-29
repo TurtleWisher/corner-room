@@ -219,12 +219,30 @@ export type CrWrapCardKey =
   | "GIFTS"
   | "SUMMARY";
 
-export type CrWrapSong = { track_id: string; title: string | null; act_id: string | null; act: string | null; listens: number; listeners: number; minutes: number };
+export type CrWrapSong = {
+  track_id: string;
+  title: string | null;
+  act_id: string | null;
+  act: string | null;
+  /** Counted listens plus `earlier`, as the song page counts them. */
+  listens: number;
+  /** Plays from before listen counting began (D-LISTEN-02), when the period reaches back before it. */
+  earlier?: number;
+  /** People counted since listen counting began. */
+  listeners: number;
+  minutes: number;
+};
 export type CrWrapAct = { act_id: string; name: string | null; kind: "SOLO" | "BAND" | null; picture: string | null; listens: number; listeners: number; songs: number };
 
 export type CrWrapStats = {
   period: { starts_on: string; ends_on: string };
+  /** Counted listens plus `earlier_plays`, as the song page counts them (D-LISTEN-02). */
   listens: number;
+  /** Listens counted one by one since `counting_began`; hours, weekdays and months hold only these. Missing on Wraps built before 2026-11-29. */
+  counted_listens?: number;
+  /** Plays from before listen counting began, added when the period reaches back before it. */
+  earlier_plays?: number;
+  counting_began?: string;
   minutes: number;
   listeners: number;
   songs: number;
@@ -244,6 +262,8 @@ export type CrWrapStats = {
   bought: {
     songs: number;
     releases: number;
+    /** Songs plus releases: every time music was bought. Missing on Wraps built before 2026-11-29. */
+    items?: number;
     orders: number;
     buyers: number;
     preorders: number;

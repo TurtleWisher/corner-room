@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import type { StaffCrWrap } from "@/features/wraps/api";
-import { autoLine, buildRunning, buildTime, busiestWeekday, crFill, crHeadline, percentOf, previewHref, standing } from "@/lib/corner-room-wrap-view";
+import {
+  autoLine,
+  boughtTimes,
+  buildRunning,
+  buildTime,
+  busiestWeekday,
+  countingDay,
+  crFill,
+  crHeadline,
+  earlierLine,
+  percentOf,
+  previewHref,
+  standing,
+} from "@/lib/corner-room-wrap-view";
 
 const stats = {
   minutes: 12345,
@@ -61,5 +74,21 @@ describe("Corner Room Wrap words", () => {
     expect(buildRunning(staff({ build_state: "QUEUED" }))).toBe(true);
     expect(buildRunning(staff({ build_state: "FAILED" }))).toBe(false);
     expect(previewHref("a b")).toBe("/wrap/corner-room?id=a%20b");
+  });
+});
+
+describe("plays from before counting and music bought (owner, 2026-11-29)", () => {
+  it("names the earlier plays only when there are some", () => {
+    expect(earlierLine(641, "2026-10-27")).toBe("Includes 641 plays from before listen counting began on 27 October 2026.");
+    expect(earlierLine(1, "2026-10-27")).toContain("1 play from");
+    expect(earlierLine(0, "2026-10-27")).toBeNull();
+    expect(earlierLine(undefined, undefined)).toBeNull();
+    expect(countingDay(undefined)).toBe("Not available");
+  });
+
+  it("counts every time music was bought, songs and releases together", () => {
+    const bought = { songs: 0, releases: 159, orders: 150, buyers: 135, preorders: 7, most_bought: null };
+    expect(boughtTimes({ ...bought, items: 159 })).toBe(159);
+    expect(boughtTimes({ ...bought, songs: 4 })).toBe(163);
   });
 });
