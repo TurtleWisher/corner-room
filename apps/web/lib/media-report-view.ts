@@ -46,7 +46,8 @@ const FINDING_TEXT: Record<string, string> = {
   UNSUPPORTED_FORMAT: "This isn't a FLAC or WAV file. Export the master as FLAC (preferred) or WAV.",
   LOSSY_SOURCE: "MP3, AAC and other compressed files can't be masters. Export a lossless FLAC or WAV.",
   WAV_NOT_PCM: "This WAV isn't plain PCM. Export it as a standard PCM WAV (not \"extensible\" or floating point).",
-  WAV_TRAILING_DATA: "The WAV has extra data after the audio. Export it again from your audio software.",
+  WAV_TRAILING_DATA:
+    "The WAV has data after the audio that isn't song details, so the file may be damaged. Export it again from your audio software, or upload it as FLAC.",
   NOT_STEREO: "Masters must be stereo (2 channels).",
   SAMPLE_RATE_TOO_LOW: "The sample rate is below 44.1 kHz. Export at 44.1 kHz or higher.",
   BIT_DEPTH_UNSUPPORTED: "Use 16-bit or 24-bit. If your session is 32-bit float, export as 24-bit.",

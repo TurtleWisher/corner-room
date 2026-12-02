@@ -1,7 +1,7 @@
 """Read a master's format facts straight from its bytes (no external tool, no trust in names).
 
 FLAC: the STREAMINFO block. WAV: the RIFF chunks (format code, channels, rate, bits, data size,
-and anything after the data chunk). Everything else is classified by its signature as a lossy
+and whether anything after the data chunk is something other than metadata chunks or ID3 tags). Everything else is classified by its signature as a lossy
 format (MP3, AAC, Ogg, M4A, ...) or unsupported. Pure functions over a binary file object.
 """
 
@@ -110,8 +110,7 @@ def _probe_wav(handle: BinaryIO, size: int) -> AudioFacts:
                 facts.problems.append("CORRUPT_AUDIO")  # declared longer than the file
                 data_size = max(0, size - body_start)
                 end = size
-            # Word-aligned padding byte after an odd data chunk is allowed; anything more is not.
-            facts.trailing_bytes = max(0, size - end - (csize & 1))
+            facts.trailing_bytes = _after_data(handle, end, csize & 1, size)
             break
         pos = body_start + csize + (csize & 1)
     if fmt is None or len(fmt) < 16 or data_size is None:
@@ -135,3 +134,55 @@ def _probe_wav(handle: BinaryIO, size: int) -> AudioFacts:
     if code != WAVE_FORMAT_PCM:
         facts.problems.append("WAV_NOT_PCM")
     return facts
+
+
+def _chunk_at(handle: BinaryIO, pos: int, size: int) -> tuple[bytes, int] | None:
+    """A well-formed RIFF chunk header at `pos`: a printable four-letter name and a body that
+    fits in the file (a missing pad byte at the very end is forgiven)."""
+    if pos + 8 > size:
+        return None
+    handle.seek(pos)
+    head = handle.read(8)
+    if len(head) < 8 or not all(0x20 <= b <= 0x7E for b in head[:4]):
+        return None
+    length = struct.unpack("<I", head[4:8])[0]
+    if pos + 8 + length > size:
+        return None
+    return head[:4], length
+
+
+def _id3_tail(handle: BinaryIO, pos: int, size: int) -> bool:
+    """True when everything from `pos` to the end is an ID3v2 tag, an ID3v1 tag, or both
+    (taggers that append to the file rather than adding a chunk)."""
+    if size - pos >= 128:
+        handle.seek(size - 128)
+        if handle.read(3) == b"TAG":
+            size -= 128
+    if pos == size:
+        return True
+    handle.seek(pos)
+    head = handle.read(10)
+    if len(head) < 10 or head[:3] != b"ID3" or any(b & 0x80 for b in head[6:10]):
+        return False
+    body = (head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9]
+    footer = 10 if head[5] & 0x10 else 0
+    return pos + 10 + body + footer == size
+
+
+def _after_data(handle: BinaryIO, pos: int, pad: int, size: int) -> int:
+    """Bytes after the audio that aren't metadata. Metadata chunks (LIST/INFO, id3, bext, iXML,
+    _PMX, cue, ...) are allowed in any order (D-AUDIO-02, 2026-12-02), as are ID3 tags appended
+    to the file. A second data chunk is more audio, never metadata, so it counts."""
+    # The pad byte after an odd data chunk; some writers leave it out, so take whichever
+    # position starts a real chunk.
+    if pad and (_chunk_at(handle, pos + pad, size) is not None or _chunk_at(handle, pos, size) is None):
+        pos += pad
+    while pos < size:
+        found = _chunk_at(handle, pos, size)
+        if found is None:
+            return 0 if _id3_tail(handle, pos, size) else size - pos
+        cid, length = found
+        if cid == b"data":
+            return size - pos
+        pos = min(size, pos + 8 + length + (length & 1))
+    return 0
