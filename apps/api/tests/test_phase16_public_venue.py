@@ -3,15 +3,16 @@ about the venue, and the postponed or cancelled context the poster prints (event
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from httpx import AsyncClient
 
 from tests.auth_helpers import admin_token, bearer
 
-START = datetime(2026, 12, 4, 18, 0, tzinfo=timezone.utc)
-END = datetime(2026, 12, 4, 22, 0, tzinfo=timezone.utc)
+# Always ahead of today: fixed dates turned into the past and hid the events (2026-12-02).
+START = (datetime.now(timezone.utc) + timedelta(days=60)).replace(hour=18, minute=0, second=0, microsecond=0)
+END = START.replace(hour=22)
 
 
 async def _platform_token(client: AsyncClient) -> str:
@@ -82,7 +83,7 @@ async def test_phase16_public_event_shows_venue_name_and_city_only(client: Async
 async def test_phase16_public_event_carries_postponed_and_cancelled_context(client: AsyncClient) -> None:
     token = await _platform_token(client)
     event_id = await _published_event(client, token, "Moved Night")
-    later = datetime(2026, 12, 11, 18, 0, tzinfo=timezone.utc)
+    later = START + timedelta(days=7)
     moved = await client.post(
         f"/api/v1/events/{event_id}/lifecycle",
         headers=bearer(token),
@@ -92,8 +93,8 @@ async def test_phase16_public_event_carries_postponed_and_cancelled_context(clie
     guest = (await client.get(f"/api/v1/events/{event_id}")).json()
     assert guest["status"] == "POSTPONED"
     assert guest["postponement_reason"] == "Storm warning"
-    assert guest["previous_starts_at"].startswith("2026-12-04T18:00")
-    assert guest["starts_at"].startswith("2026-12-11T18:00")
+    assert guest["previous_starts_at"].startswith(START.strftime("%Y-%m-%dT%H:%M"))
+    assert guest["starts_at"].startswith(later.strftime("%Y-%m-%dT%H:%M"))
     assert "version" not in guest and "organization_id" not in guest
 
     cancelled = await client.post(

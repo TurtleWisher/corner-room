@@ -3,7 +3,7 @@ garbled cursor is a 422 problem rather than a 500."""
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -20,7 +20,8 @@ from cornerroom.kernel.pagination import (
 )
 from tests.auth_helpers import admin_token, bearer
 
-START = datetime(2026, 12, 6, 18, 0, tzinfo=timezone.utc)
+# Always ahead of today: fixed dates turned into the past and hid the events (2026-12-02).
+START = (datetime.now(timezone.utc) + timedelta(days=60)).replace(hour=18, minute=0, second=0, microsecond=0)
 
 
 def test_keyset_round_trip() -> None:
