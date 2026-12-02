@@ -392,6 +392,7 @@ FEATURES: Final[list[dict]] = [
             "administrators and the music's own artist or band listen without buying."
         ),
         "updates": [
+            {"date": "2026-12-02", "kind": "FIXED", "title": "Tagged WAV masters upload", "details": "WAV masters with song details saved after the audio (title, artist, markers and other tags that audio software and tag editors add) were refused as having extra data after the audio. They are now accepted; only data that isn't a tag is still refused. Buyers' copies never carry these tags."},
             {"date": "2026-11-21", "kind": "IMPROVED", "title": "Admins play every song", "details": "Corner Room's own admins play every song on Corner Room without buying; a label's staff still play only their label's music."},
             {
                 "date": "2026-11-16",
