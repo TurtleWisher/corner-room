@@ -385,3 +385,8 @@ export async function fetchFollowers(kind: "artist" | "band", id: string): Promi
 export async function fetchCustomerProfile(key: string): Promise<import("@/lib/customer-profile-view").CustomerProfile> {
   return apiFetch(`/api/v1/staff/customers/${encodeURIComponent(key)}`, { retry: false });
 }
+
+/** One song's or release's audience for staff (D-AUDIENCE-01). */
+export async function fetchMusicAudience(kind: "track" | "release", id: string): Promise<import("@/lib/music-audience-view").MusicAudience> {
+  return apiFetch(`/api/v1/staff/audience/${kind}/${encodeURIComponent(id)}`, { retry: false });
+}

@@ -23,6 +23,7 @@ from cornerroom.modules.campaigns.application.service import CampaignService
 from cornerroom.modules.commerce.application.catalog import CatalogCommerceService
 from cornerroom.modules.commerce.application.customer_profile import CustomerProfileService
 from cornerroom.modules.commerce.application.customers import CustomerService
+from cornerroom.modules.commerce.application.music_audience import MusicAudienceService
 from cornerroom.modules.commerce.application.presales import PresaleService
 from cornerroom.modules.commerce.application.service import CheckoutService
 from cornerroom.modules.finance.application.accrual import FinanceRoyaltyAccrual
@@ -182,6 +183,10 @@ async def customer_service(session: AsyncSession = Depends(db_session)) -> Custo
 
 async def customer_profile_service(session: AsyncSession = Depends(db_session)) -> CustomerProfileService:
     return CustomerProfileService(session)
+
+
+async def music_audience_service(session: AsyncSession = Depends(db_session)) -> MusicAudienceService:
+    return MusicAudienceService(session)
 
 
 async def presale_service(
