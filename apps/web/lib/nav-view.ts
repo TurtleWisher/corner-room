@@ -163,6 +163,8 @@ export function staffNavSections(permissions: string[] | undefined): NavSection[
   const money: NavItem[] = [{ href: "/staff/commerce", label: "Commerce" }];
   // All customers and followers, with CSV download (owner, 2026-10-27): admins and finance staff.
   if (flags.showFinance || flags.showUsers) money.push({ href: "/staff/customers", label: "Customers and users" });
+  // One song's or release's audience, ranked (owner, 2026-11-29, D-AUDIENCE-01): the same staff.
+  if (flags.showFinance || flags.showUsers) money.push({ href: "/staff/audience", label: "Music audience" });
   if (flags.showFinance) money.push({ href: "/staff/finance", label: "Finance" });
   // Artist rates and royalty runs (owner, 2026-11-28, D-ROYALTY-RATE-01).
   money.push({ href: "/staff/royalties", label: "Royalties" });

@@ -775,6 +775,24 @@ FEATURES: Final[list[dict]] = [
         ],
     },
     {
+        "id": "music-audience",
+        "name": "Music audience",
+        "area": "Staff",
+        "audience": ["Staff"],
+        "summary": "Everyone who touched one song or release, ranked and filtered.",
+        "description": (
+            "Money > Music audience: pick a song or release and see its listeners, listening time, owners, "
+            "people who bought it, gave it as a gift, liked it or opened checkout without paying, with its "
+            "listens and purchases per day. Everyone who touched it is ranked by listens, listening time, "
+            "money spent on it, touchpoints (how many different ways they engaged), gifts given or most "
+            "recent, with filters, search, a top three and a CSV; each person opens on their own page. "
+            "Preview plays, email link presses and pre-sale page visits are never tied to a person."
+        ),
+        "updates": [
+            {"date": "2026-11-29", "kind": "NEW", "title": "Music audience", "details": "Pick a song or release and see everyone who touched it, ranked by listens, listening time, spent, touchpoints, gifts or most recent, with filters and its listens and purchases per day."},
+        ],
+    },
+    {
         "id": "staff-console",
         "name": "Staff console",
         "area": "Staff",

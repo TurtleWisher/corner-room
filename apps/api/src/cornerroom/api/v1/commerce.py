@@ -17,6 +17,7 @@ from cornerroom.api.deps import (
     payment_service,
     customer_profile_service,
     customer_service,
+    music_audience_service,
     presale_service,
 )
 from cornerroom.infra.errors import AppError
@@ -25,6 +26,7 @@ from cornerroom.kernel.auth_context import AuthContext
 from cornerroom.modules.commerce.application.catalog import CatalogCommerceService
 from cornerroom.modules.commerce.application.customer_profile import CustomerProfileService
 from cornerroom.modules.commerce.application.customers import CustomerService
+from cornerroom.modules.commerce.application.music_audience import MusicAudienceService
 from cornerroom.modules.commerce.application.presales import MAX_NAME_LENGTH, MAX_ROWS_PER_UPLOAD, PresaleService
 from cornerroom.modules.commerce.application.service import CheckoutService
 from cornerroom.modules.commerce.domain.models import Offer, Product
@@ -958,6 +960,89 @@ async def staff_customer_profile(
     2026-11-27, D-CUSTOMERS-03): orders and payments, music owned, listening, follows, gifts,
     emails from acts, sign-ins and their own account actions. Audited; read only."""
     return CustomerProfileOut.model_validate(await svc.profile(ctx, key))
+
+
+class AudienceMusicOut(BaseModel):
+    kind: str
+    id: UUID
+    title: str
+    songs: int
+    release_ids: list[UUID]
+    act_id: UUID | None
+    act_name: str | None
+
+
+class AudienceSummaryOut(BaseModel):
+    """Counted by the server (D-AUDIENCE-01); counts only, never money."""
+
+    people: int
+    listeners: int
+    listens: int
+    listened_ms: int
+    owners: int
+    buyers: int
+    gift_givers: int
+    unfinished: int
+    liked: int
+    in_playlists: int
+    follow_act: int
+
+
+class AudienceDayOut(BaseModel):
+    day: date
+    listens: int
+    buys: int
+
+
+class AudiencePersonOut(BaseModel):
+    key: str
+    user_id: UUID
+    name: str | None
+    email: str | None
+    picture_url: str | None
+    account_types: list[str]
+    listens: int
+    listened_ms: int
+    first_listen_at: datetime | None
+    last_listen_at: datetime | None
+    owns: bool
+    # BOUGHT, PRESALE, GIFT (from a fan), MUSIC_GIFT (from the act), CREDIT or STAFF.
+    how: str | None
+    owned_since: datetime | None
+    paid_orders: int
+    bought_for_self: bool
+    spent: dict[str, int]
+    unfinished: int
+    gifts_given: int
+    gift_received: bool
+    liked: bool
+    saved: bool
+    playlists: int
+    follows_act: bool
+    # LISTENED, OWNS, BOUGHT, GAVE_GIFT, LIKED, SAVED, IN_PLAYLIST, FOLLOWS_ACT.
+    touchpoints: list[str]
+    last_activity_at: datetime | None
+
+
+class MusicAudienceOut(BaseModel):
+    music: AudienceMusicOut
+    summary: AudienceSummaryOut
+    daily: list[AudienceDayOut]
+    days: int
+    people: list[AudiencePersonOut]
+    truncated: bool
+
+
+@router.get("/staff/audience/{kind}/{music_id}", response_model=MusicAudienceOut)
+async def staff_music_audience(
+    music_id: UUID,
+    ctx: Annotated[AuthContext, Depends(get_auth_context)],
+    svc: Annotated[MusicAudienceService, Depends(music_audience_service)],
+    kind: str = Path(pattern="^(track|release)$"),
+) -> MusicAudienceOut:
+    """Everyone who touched one song or release, with what they did, for the same staff as
+    Customers and users (owner, 2026-11-29, D-AUDIENCE-01). Audited; read only."""
+    return MusicAudienceOut.model_validate(await svc.audience(ctx, kind=kind, music_id=music_id))
 
 
 class FollowerOut(BaseModel):
