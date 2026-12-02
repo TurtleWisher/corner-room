@@ -16,8 +16,9 @@ from cornerroom.kernel.events import EVENT_PLANNED, EVENT_PUBLISHED
 from cornerroom.modules.audit.domain.models import AuditLog
 from tests.auth_helpers import admin_token, bearer, register_and_login
 
-FUTURE_START = datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc)
-FUTURE_END = datetime(2026, 12, 1, 21, 0, tzinfo=timezone.utc)
+# Always ahead of today: fixed dates turned into the past and hid the events (2026-12-02).
+FUTURE_START = (datetime.now(timezone.utc) + timedelta(days=60)).replace(hour=18, minute=0, second=0, microsecond=0)
+FUTURE_END = FUTURE_START + timedelta(hours=3)
 
 
 async def _workspace(client: AsyncClient, token: str, org_id: str) -> str:
