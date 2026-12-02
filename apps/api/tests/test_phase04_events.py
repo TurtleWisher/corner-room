@@ -16,8 +16,7 @@ from cornerroom.kernel.events import EVENT_PLANNED, EVENT_PUBLISHED
 from cornerroom.modules.audit.domain.models import AuditLog
 from tests.auth_helpers import admin_token, bearer, register_and_login
 
-# Always about two months ahead (the fixed 2026-12-01 date passed and refunded seats stopped
-# going back on sale, since that only happens before the event).
+# Always ahead of today: fixed dates turned into the past and hid the events (2026-12-02).
 FUTURE_START = (datetime.now(timezone.utc) + timedelta(days=60)).replace(hour=18, minute=0, second=0, microsecond=0)
 FUTURE_END = FUTURE_START + timedelta(hours=3)
 

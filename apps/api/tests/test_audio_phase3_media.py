@@ -94,6 +94,59 @@ def test_loudness_rules_warn_but_never_block() -> None:
     assert [f.code for f in short] == ["CORRUPT_AUDIO"]
 
 
+def _chunk(cid: bytes, body: bytes) -> bytes:
+    return cid + struct.pack("<I", len(body)) + body + (b"\x00" if len(body) & 1 else b"")
+
+
+def _riff(data: bytes) -> bytes:
+    return data[:4] + struct.pack("<I", len(data) - 8) + data[8:]
+
+
+def _info_tags() -> bytes:
+    return _chunk(b"LIST", b"INFO" + _chunk(b"INAM", b"My Song\x00") + _chunk(b"IART", b"My Band\x00"))
+
+
+def test_metadata_after_the_audio_is_allowed() -> None:
+    """D-AUDIO-02 (owner, 2026-12-02): tags that DAWs and tag editors write after the audio are
+    metadata chunks, not trailing data. Artists were refused for well-mastered, tagged WAVs."""
+    w = wav_bytes(width=3, rate=48000)
+    id3 = b"ID3\x04\x00\x00\x00\x00\x00\x0cTIT2\x00\x00\x00\x02\x00\x00\x03A"  # 12-byte body
+    tagged = {
+        "list_info": _riff(w + _info_tags()),
+        "id3_chunk": _riff(w + _chunk(b"id3 ", id3)),
+        "bwf_xmp": _riff(w + _chunk(b"bext", b"\x00" * 602) + _chunk(b"iXML", b"<BWFXML/>") + _chunk(b"_PMX", b"<x/>")),
+        "markers": _riff(w + _chunk(b"cue ", struct.pack("<I", 0)) + _info_tags()),
+        "odd_chunk": _riff(w + _chunk(b"ISFT", b"abc") + _info_tags()),
+        "id3v1_appended": w + b"TAG" + b"\x00" * 125,
+        "id3v2_appended": w + id3,
+        "chunk_then_both_id3": _riff(w + _info_tags()) + id3 + b"TAG" + b"\x00" * 125,
+    }
+    for name, data in tagged.items():
+        assert codes(data) == set(), name
+        assert facts_of(data).trailing_bytes == 0, name
+
+    # An odd-length data chunk: the pad byte is allowed, with or without a chunk after it, and
+    # a writer that left the pad out still has its next chunk read.
+    odd = _riff(b"RIFF\x00\x00\x00\x00WAVE" + _chunk(b"fmt ", struct.pack("<HHIIHH", 1, 2, 44100, 264600, 6, 24))
+                + b"data" + struct.pack("<I", 6003) + b"\x00" * 6003)
+    assert codes(odd) == set()
+    assert codes(odd + b"\x00") == set()
+    assert codes(_riff(odd + b"\x00" + _info_tags())) == set()
+    assert codes(_riff(odd + _info_tags())) == set()
+
+
+def test_real_junk_after_the_audio_is_still_refused() -> None:
+    w = wav_bytes()
+    assert codes(w + b"JUNKJUNK") == {"WAV_TRAILING_DATA"}
+    assert codes(w + b"\x00" * 64) == {"WAV_TRAILING_DATA"}  # not a chunk: no name
+    assert codes(_riff(w + _chunk(b"LIST", b"INFO")[:-2])) == {"WAV_TRAILING_DATA"}  # runs past the end
+    assert codes(_riff(w + _info_tags()) + b"garbage!") == {"WAV_TRAILING_DATA"}
+    assert codes(w + b"ID3\x04\x00\x00\x00\x00\x00\x7f" + b"\x00" * 10) == {"WAV_TRAILING_DATA"}  # ID3 size lies
+    second = _riff(w + _chunk(b"data", b"\x00" * 400))
+    assert codes(second) == {"WAV_TRAILING_DATA"}  # more audio is never metadata
+    assert facts_of(_riff(w + _info_tags()) + b"garbage!").trailing_bytes == 8
+
+
 def test_playback_gain_levels_to_minus_14_with_headroom() -> None:
     assert playback_gain_db(-9.0, -0.5) == -5.0  # loud: always turned down
     assert playback_gain_db(-20.0, -10.0) == 6.0  # quiet with room: turned up
@@ -221,6 +274,22 @@ async def test_good_master_is_checked_transcoded_and_ready(client: AsyncClient) 
         assert all(c.asset.purpose == "AUDIO_RENDITION" and c.asset.id != master_id for c in choices)
         choices = await svc._delivery_choices(UUID(version_id), master_id, ["mp3"])
         assert choices[0].codec == "mp3"
+
+
+@pytest.mark.postgres
+@pytest.mark.asyncio
+async def test_tagged_master_with_metadata_after_the_audio_becomes_ready(client: AsyncClient) -> None:
+    """D-AUDIO-02 (2026-12-02): a WAV with tags written after the audio goes all the way through."""
+    token = await _staff(client)
+    track_id, version_id = await _new_version(client, token)
+    tagged = _riff(wav_bytes(seconds=2.0, rate=48000, width=3) + _info_tags() + _chunk(b"iXML", b"<BWFXML/>"))
+    await _upload(client, token, version_id, tagged)
+    await _drain_jobs()
+    report = await _report(client, token, track_id, version_id)
+    assert report["status"] == "READY", report
+    assert report["asset_status"] == "ACCEPTED"
+    assert report["inspection"]["duration_ms"] == 2000
+    assert not report.get("findings")
 
 
 @pytest.mark.postgres

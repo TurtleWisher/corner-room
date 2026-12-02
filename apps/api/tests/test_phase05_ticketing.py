@@ -16,8 +16,7 @@ from cornerroom.kernel.events import TICKETING_OPENED
 from cornerroom.modules.finance.application.sandbox import sign_sandbox_payload
 from tests.auth_helpers import admin_token, bearer, register_and_login
 
-# Always about two months ahead (the fixed 2026-12-01 date passed and refunded seats stopped
-# going back on sale, since that only happens before the event).
+# Always ahead of today: fixed dates turned into the past and hid the events (2026-12-02).
 FUTURE_START = (datetime.now(timezone.utc) + timedelta(days=60)).replace(hour=18, minute=0, second=0, microsecond=0)
 FUTURE_END = FUTURE_START + timedelta(hours=3)
 
@@ -288,8 +287,8 @@ async def test_cancelled_event_blocks_holds_postpone_keeps_tickets(client: Async
         headers=bearer(token),
         json={
             "action": "postpone",
-            "starts_at": "2026-12-08T18:00:00+00:00",
-            "ends_at": "2026-12-08T21:00:00+00:00",
+            "starts_at": (FUTURE_START + timedelta(days=7)).isoformat(),
+            "ends_at": (FUTURE_END + timedelta(days=7)).isoformat(),
             "reason": "Rain",
         },
     )

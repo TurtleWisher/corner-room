@@ -392,6 +392,7 @@ FEATURES: Final[list[dict]] = [
             "administrators and the music's own artist or band listen without buying."
         ),
         "updates": [
+            {"date": "2026-12-02", "kind": "FIXED", "title": "Tagged WAV masters upload", "details": "WAV masters with song details saved after the audio (title, artist, markers and other tags that audio software and tag editors add) were refused as having extra data after the audio. They are now accepted; only data that isn't a tag is still refused. Buyers' copies never carry these tags."},
             {"date": "2026-11-21", "kind": "IMPROVED", "title": "Admins play every song", "details": "Corner Room's own admins play every song on Corner Room without buying; a label's staff still play only their label's music."},
             {
                 "date": "2026-11-16",
@@ -771,6 +772,24 @@ FEATURES: Final[list[dict]] = [
         "updates": [
             {"date": "2026-10-27", "kind": "FIXED", "title": "Bell clears", "details": "The bell clears once notices are read."},
             {"date": "2026-09-12", "kind": "NEW", "title": "Notifications", "details": "Notifications in the first platform build."},
+        ],
+    },
+    {
+        "id": "music-audience",
+        "name": "Music audience",
+        "area": "Staff",
+        "audience": ["Staff"],
+        "summary": "Everyone who touched one song or release, ranked and filtered.",
+        "description": (
+            "Money > Music audience: pick a song or release and see its listeners, listening time, owners, "
+            "people who bought it, gave it as a gift, liked it or opened checkout without paying, with its "
+            "listens and purchases per day. Everyone who touched it is ranked by listens, listening time, "
+            "money spent on it, touchpoints (how many different ways they engaged), gifts given or most "
+            "recent, with filters, search, a top three and a CSV; each person opens on their own page. "
+            "Preview plays, email link presses and pre-sale page visits are never tied to a person."
+        ),
+        "updates": [
+            {"date": "2026-11-29", "kind": "NEW", "title": "Music audience", "details": "Pick a song or release and see everyone who touched it, ranked by listens, listening time, spent, touchpoints, gifts or most recent, with filters and its listens and purchases per day."},
         ],
     },
     {
