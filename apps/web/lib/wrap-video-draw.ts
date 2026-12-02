@@ -1,12 +1,13 @@
 /* The whole Wrap as a story video (owner, 2026-11-28): every card of the person's Wrap in order,
  * 1080 x 1920, each frame a pure function of time so the preview and the recording match. The
  * dithered carnival light moves and flips world card by card (never blended), the bulbs chase,
- * the glass card rises in, numbers count up, bars and clock grow, and the year is the lit mark.
+ * the glass card rises in, numbers count up, bars and clock grow, the top song's record slides
+ * out of its sleeve and turns, and the year flashes through typefaces before it lands.
  * Drawn on the device; only real numbers from the API. */
 
 import type { MyWrap, WrapCardKey } from "@/features/wraps/api";
 import { formatCount } from "@/lib/format/count";
-import { SHARE_H, SHARE_W, backdrop, bulbs, cover, cutRect, drawMixed, fit, glass, type ShareAssets } from "@/lib/wrap-share-draw";
+import { SHARE_H, SHARE_W, backdrop, bulbs, cover, cutRect, drawMixed, fit, glass, sleeveGloss, vinylRecord, type ShareAssets } from "@/lib/wrap-share-draw";
 import {
   CARD_WORDS,
   DAY_PART_WORDS,
@@ -164,7 +165,7 @@ const BODIES: Record<WrapCardKey, (c: Ctx, y: number) => void> = {
       ui: c.a.fonts.ui,
       world: c.world,
       ink: c.accent,
-      t: c.t,
+      t: c.local,
     });
     if (c.wrap.season.intro) {
       c.ctx.fillStyle = c.muted;
@@ -184,25 +185,10 @@ const BODIES: Record<WrapCardKey, (c: Ctx, y: number) => void> = {
     const { ctx } = c;
     const size = 560;
     const k = arrive(c, 0.2, 0.8);
-    // The picture CD sliding out and turning behind the cover.
-    const dx = CX + PAD + size * 0.55 + k * size * 0.32;
-    const dy = y + 60 + size / 2;
-    ctx.save();
-    ctx.translate(dx, dy);
-    ctx.rotate(c.local * 1.2);
-    const r = size * 0.44;
-    const g = ctx.createConicGradient(0, 0, 0);
-    ["#e9e9ee", "#9ee7ff", "#f6ece6", "#fcf475", "#ffb3ab", "#c9c4ec", "#e9e9ee"].forEach((col, i, arr) => g.addColorStop(i / (arr.length - 1), col));
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.08, 0, Math.PI * 2);
-    ctx.fillStyle = "#140707";
-    ctx.fill();
-    ctx.restore();
+    // The record sliding out of its sleeve and turning at 33 1/3 rpm.
+    vinylRecord(ctx, c.a.covers.get(song.track_id), CX + PAD + size * 0.5 + k * size * 0.36, y + 60 + size / 2, size * 0.47, c.local, c.world);
     cover(ctx, c.a.covers.get(song.track_id), CX + PAD, y + 60, size, song.title ?? "?", c.world, c.a.fonts.ui);
+    sleeveGloss(ctx, CX + PAD, y + 60, size);
     const ty = y + 60 + size + 90;
     ctx.globalAlpha = arrive(c, 0.6);
     ctx.fillStyle = c.ink;
@@ -542,7 +528,8 @@ export function drawWrapVideoFrame(ctx: CanvasRenderingContext2D, wrap: MyWrap, 
     world,
     ink,
     shadow: world === "ember" ? "#b21f24" : "#4f4789",
-    t,
+    // The year flashes through its faces as each card arrives.
+    t: local,
   });
   if (wrap.enough && wrap.cards.length) {
     // One card's drawing going wrong never stops the rest of the video.

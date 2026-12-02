@@ -1,67 +1,74 @@
 "use client";
 
-/* The Wrap's year as a celebration (owner, 2026-11-28): "2026" lit like a fairground sign. Sikat
- * has no numerals (and the brand keeps it to words), so the digits are Archivo at its widest and
- * heaviest: a face of light (Lamp in the red room, Ice in the blue night), a stacked 3D extrusion in
- * the world's own shadow colours, a ring of bulbs chasing round every outline, a sheen sweeping
- * across, and sparkles twinkling around it. All of it is still under reduced motion. */
+/* The Wrap's year (owner, 2026-11-29, replacing the lit fairground sign): minimal. When its card
+ * arrives the year flicks through typefaces at lightning speed, each change quicker than the last,
+ * then lands still in Archivo in the world's one accent colour. Pointing at it flashes it again.
+ * The timing is `yearFaceAt` in lib/wrap-view.ts (the video draws the same faces). A hidden copy in
+ * the landed face holds the space, so nothing around it moves while the faces change. Still under
+ * reduced motion. */
 
-import { useId } from "react";
-import type * as React from "react";
+import { useCallback, useEffect, useRef } from "react";
+
+import { YEAR_FLASH_MS, YEAR_LANDED, yearFamily, yearFaceAt, type YearFace } from "@/lib/wrap-view";
 
 export const YEAR_PATTERN = /^(19|20)\d{2}$/;
 
-/** Sparkles around the year: x, y (in the 0..W, 0..140 box), size, delay in seconds. */
-const SPARKS: [number, number, number, number][] = [
-  [10, 22, 13, 0],
-  [388, 18, 16, 0.6],
-  [372, 128, 10, 1.1],
-  [22, 126, 9, 1.6],
-  [200, 6, 8, 0.9],
-  [300, 134, 7, 0.3],
-];
+const UI = "var(--font-ui)";
 
-function star(x: number, y: number, r: number): string {
-  const k = r * 0.28;
-  return `M${x} ${y - r} L${x + k} ${y - k} L${x + r} ${y} L${x + k} ${y + k} L${x} ${y + r} L${x - k} ${y + k} L${x - r} ${y} L${x - k} ${y - k} Z`;
+function apply(el: HTMLElement, face: YearFace): void {
+  el.style.fontFamily = yearFamily(face.family, UI);
+  el.style.fontWeight = String(face.weight);
+  el.style.fontStretch = `${face.stretch}%`;
+  el.style.fontStyle = face.italic ? "italic" : "normal";
+  el.dataset.landed = face === YEAR_LANDED ? "true" : "false";
 }
 
 export function YearMark({ year }: { year: string }) {
-  const id = useId().replace(/:/g, "");
-  const W = 400;
-  const depth = [7, 6, 5, 4, 3, 2, 1];
-  const text = (props: React.SVGProps<SVGTextElement>, key?: React.Key) => (
-    <text key={key} x="14" y="114" textLength={W - 28} lengthAdjust="spacingAndGlyphs" className="wr-year-text" {...props}>
-      {year}
-    </text>
-  );
+  const live = useRef<HTMLSpanElement>(null);
+  const raf = useRef(0);
+  const land = useRef(0);
+
+  const flash = useCallback(() => {
+    const el = live.current;
+    if (!el || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    cancelAnimationFrame(raf.current);
+    window.clearTimeout(land.current);
+    // Frames stop in a hidden tab: the year still lands.
+    land.current = window.setTimeout(() => {
+      cancelAnimationFrame(raf.current);
+      apply(el, YEAR_LANDED);
+    }, YEAR_FLASH_MS + 40);
+    const start = performance.now();
+    let shown: YearFace | null = null;
+    const tick = (now: number) => {
+      const face = yearFaceAt(now - start);
+      if (face !== shown) {
+        apply(el, face);
+        shown = face;
+      }
+      if (now - start < YEAR_FLASH_MS) raf.current = requestAnimationFrame(tick);
+    };
+    raf.current = requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => {
+    if (live.current) apply(live.current, YEAR_LANDED);
+    flash();
+    return () => {
+      cancelAnimationFrame(raf.current);
+      window.clearTimeout(land.current);
+    };
+  }, [flash]);
+
   return (
-    <svg className="wr-year" viewBox={`0 0 ${W} 140`} role="img" aria-label={year} focusable="false">
-      <defs>
-        <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" className="wr-year-f0" />
-          <stop offset="0.48" className="wr-year-f1" />
-          <stop offset="0.52" className="wr-year-f2" />
-          <stop offset="1" className="wr-year-f3" />
-        </linearGradient>
-        <linearGradient id={`${id}s`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#fff" stopOpacity="0" />
-          <stop offset="0.5" stopColor="#fff" stopOpacity="0.85" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-        <clipPath id={`${id}c`}>{text({})}</clipPath>
-      </defs>
-      {/* The extrusion: the same digits stacked down and right, darkest at the back. */}
-      {depth.map((d) => text({ transform: `translate(${d * 1.2} ${d * 1.5})`, className: "wr-year-text wr-year-side", style: { "--d": d } as React.CSSProperties }, d))}
-      {text({ fill: `url(#${id}f)`, className: "wr-year-text wr-year-face" })}
-      <g clipPath={`url(#${id}c)`}>
-        <rect className="wr-year-sheen" x="-120" y="0" width="90" height="140" fill={`url(#${id}s)`} transform="skewX(-18)" />
-      </g>
-      {/* Bulbs: round dots of light running along every outline. */}
-      {text({ className: "wr-year-text wr-year-bulbs" })}
-      {SPARKS.map(([x, y, r, delay], i) => (
-        <path key={i} d={star(x, y, r)} className="wr-year-spark" style={{ animationDelay: `${delay}s` }} />
-      ))}
-    </svg>
+    <span className="wr-year" onPointerEnter={flash}>
+      <span className="wr-year-hold" aria-hidden>
+        {year}
+      </span>
+      <span ref={live} className="wr-year-live" aria-hidden>
+        {year}
+      </span>
+      <span className="sr-only">{year}</span>
+    </span>
   );
 }

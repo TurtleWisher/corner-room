@@ -265,6 +265,14 @@ async def send_scheduled_artist_mail(ctx: dict) -> int:
     return sent + given + dispatched + returned
 
 
+async def build_corner_room_wraps(ctx: dict) -> int:
+    """Corner Room's own Wrap (D-WRAP-02): builds staff asked for, Wraps whose period just ended,
+    and featured ones due a refresh."""
+    from cornerroom.modules.analytics.application.platform_wraps import build_due
+
+    return await build_due(get_session_factory())
+
+
 class WorkerSettings:
     functions = [
         drain_outbox,
@@ -277,6 +285,7 @@ class WorkerSettings:
         run_media_jobs,
         release_scheduled,
         send_scheduled_artist_mail,
+        build_corner_room_wraps,
     ]
     on_startup = startup
     on_shutdown = shutdown
@@ -288,6 +297,8 @@ class WorkerSettings:
         cron(release_scheduled, second={30}),
         cron(send_scheduled_artist_mail, second={45}),
         cron(expire_upload_intents, minute=set(range(0, 60, 10)), second=25),
+        # A whole year of listening can take a while to count: its own timeout, one run at a time.
+        cron(build_corner_room_wraps, second={20, 50}, timeout=900, unique=True),
         # Media jobs can run for minutes (long masters); their own timeout, not the 120 s default.
         cron(run_media_jobs, second={0, 15, 30, 45}, timeout=get_settings().media_job_timeout_seconds * 3, unique=True),
     ]

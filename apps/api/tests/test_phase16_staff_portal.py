@@ -186,6 +186,11 @@ async def test_artist_rate_applies_to_every_sale_at_the_rate_of_its_moment(clien
     assert [i["share_bps"] for i in listed["items"] if i["artist_id"] == artist_id] == [5000]
     mine = (await client.get("/api/v1/me/royalty-rates", headers=bearer(owner["access_token"]))).json()["acts"]
     assert mine[0]["share_bps"] == 5000 and mine[0]["by_currency"][0]["earned_minor"] == 3600
+    # Owner, 2026-11-29: the act sees what each song or release earned, and its rate from now on.
+    [music] = mine[0]["by_music"]
+    assert (music["kind"], music["id"], music["sales"], music["earned_minor"]) == ("RELEASE", release_id, 2, 3600)
+    assert music["rate_now_bps"] == 5000 and music["rate_now_from"] == "All music"
+    assert mine[0]["picture_url"] is None
     assert (await client.put(url, headers=bearer(fan["access_token"]), json={"share_bps": 9000})).status_code == 403
     assert (await client.get(url, headers=bearer(owner["access_token"]))).status_code == 403
     assert (await client.put(url, headers=bearer(admin), json={"share_bps": 10001})).status_code == 422
@@ -196,3 +201,75 @@ async def test_artist_rate_applies_to_every_sale_at_the_rate_of_its_moment(clien
     audit = (await client.get("/api/v1/staff/activity", headers=bearer(admin), params={"area": "Money"})).json()["items"]
     assert {"royalty_rate.set", "royalty_rate.ended"} <= {r["action"] for r in audit if r["entity_id"] == artist_id}
     assert UUID(artist_id)
+
+
+@pytest.mark.postgres
+@pytest.mark.asyncio
+async def test_first_rate_covers_earlier_sales_and_settings_for_chosen_music(client: AsyncClient) -> None:
+    """Owner, 2026-11-29: saving the first rate with "also give it to earlier sales" failed; and
+    settings can be for one release or song, with a collectible cost (D-ROYALTY-RATE-02)."""
+    from uuid import uuid4
+
+    from cornerroom.infra.db import get_session_factory
+    from cornerroom.modules.commerce.domain.gifts import GiftCampaign, GiftRecipient
+
+    admin, orgs = await _orgs(client)
+    label = orgs["LABEL"]
+    release_id, _track, _owner, artist_id = await _released(client, admin, label, "rs-owner@example.com", "Scope Act")
+    ops = await _staff_with(client, admin, "rs-ops@example.com", "finance_manager", label)
+    queue = (await client.get("/api/v1/offer-proposals", headers=bearer(ops))).json()
+    pid = next(p["id"] for p in queue if p["release_id"] == release_id)
+    assert (await client.post(f"/api/v1/offer-proposals/{pid}/decision", headers=bearer(ops), json={"decision": "accept"})).status_code == 200
+    offer_id = next(o["id"] for o in (await client.get("/api/v1/offers")).json()["items"] if o.get("subject_id") == release_id)
+    fan = await register_and_login(client, "rs-fan@example.com")
+    order = await client.post(
+        "/api/v1/orders",
+        headers={**bearer(fan["access_token"]), "Idempotency-Key": f"k-{uuid4()}"},
+        json={"offer_id": offer_id, "delivery_address_confirmed": True},
+    )
+    assert order.status_code == 201, order.text
+    paid = await client.post(f"/api/v1/payments/{order.json()['payment']['id']}/sandbox-confirm", headers=bearer(fan["access_token"]))
+    assert paid.status_code == 200, paid.text
+
+    url = f"/api/v1/staff/royalty-rates/{artist_id}"
+    first = await client.put(url, headers=bearer(admin), json={"share_bps": 7000, "cover_earlier": True})
+    assert first.status_code == 200, first.text
+    body = first.json()
+    assert body["share_bps"] == 7000 and body["totals"]["no_rate_sales"] == 0
+    assert body["totals"]["by_currency"][0]["earned_minor"] == 2100
+    assert [s["scope"] for s in body["settings"]] == ["ALL"] and body["settings"][0]["effective_from"] is None
+    assert any(m["id"] == release_id for m in body["music"])
+
+    # The buyer earns the act's collectible: a release setting with a ৳10 cost takes it off.
+    async with get_session_factory()() as session:
+        campaign = GiftCampaign(profile_type="artist", profile_id=UUID(artist_id), title="Poster", gift_items="A poster", status="ACTIVE")
+        session.add(campaign)
+        await session.flush()
+        session.add(GiftRecipient(campaign_id=campaign.id, order_id=UUID(order.json()["id"]), email="rs-fan@example.com", source="BUYER"))
+        await session.commit()
+    scoped = await client.put(
+        url,
+        headers=bearer(admin),
+        json={"share_bps": 8000, "scope_type": "RELEASE", "scope_id": release_id, "collectible_cost_minor": 1000, "cover_earlier": True},
+    )
+    assert scoped.status_code == 200, scoped.text
+    body = scoped.json()
+    money = body["totals"]["by_currency"][0]
+    assert money["earned_minor"] == 2400 - 1000 and money["cost_minor"] == 1000 and money["collectible_sales"] == 1
+    [sale] = body["sales"]
+    assert sale["share_bps"] == 8000 and sale["has_collectible"] and sale["setting"] == "Review Me"
+    assert {s["scope"] for s in body["settings"]} == {"ALL", f"RELEASE:{release_id}"}
+    assert body["share_bps"] == 7000  # the act's own rate is unchanged
+
+    # Music of another act, or a bad cost, is refused.
+    other = await client.put(url, headers=bearer(admin), json={"share_bps": 5000, "scope_type": "RELEASE", "scope_id": str(uuid4())})
+    assert other.status_code == 422 and other.json()["code"] == "BAD_SCOPE"
+    assert (await client.put(url, headers=bearer(admin), json={"share_bps": 5000, "collectible_cost_minor": -1})).status_code == 422
+
+    # Stopping the release setting keeps the sale it already covered.
+    ended = await client.post(f"{url}/end", headers=bearer(admin), json={"scope_type": "RELEASE", "scope_id": release_id})
+    assert ended.status_code == 200, ended.text
+    assert [s["scope"] for s in ended.json()["settings"]] == ["ALL"]
+    assert ended.json()["totals"]["by_currency"][0]["earned_minor"] == 1400
+    listed = (await client.get("/api/v1/staff/royalty-rates", headers=bearer(admin), params={"q": "Scope Act"})).json()["items"]
+    assert [(i["share_bps"], i["specific_settings"]) for i in listed if i["artist_id"] == artist_id] == [(7000, 0)]

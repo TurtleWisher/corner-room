@@ -64,13 +64,35 @@ export function SongCover({ song, size = 480, className }: { song: Pick<WrapSong
   );
 }
 
-function ActPicture({ act, className }: { act: WrapAct; className?: string }) {
+export function ActPicture({ act, className }: { act: Pick<WrapAct, "act_id" | "name" | "kind" | "picture">; className?: string }) {
   const src = act.picture ? coverUrl(act.kind === "BAND" ? { band: act.act_id, picture: act.picture } : { artist: act.act_id, picture: act.picture }, 480) : null;
   return <CoverArt src={src} fallback={<span className="wr-cover-fallback">{initials(act.name)}</span>} className={className ?? "wr-act-pic"} />;
 }
 
+/** The top song as a record half out of its sleeve (owner, 2026-11-29): a glossy black disc with
+ * fine grooves and the quiet bands between songs, a still light catching the grooves while it turns
+ * at 33 1/3 rpm, the cover as its centre label and a spindle hole; the sleeve is the cover with a
+ * gloss, a faint ring worn by the record and its shadow falling on the disc. */
+export function Vinyl({ song }: { song: Pick<WrapSong, "track_id" | "title"> }) {
+  return (
+    <div className="wr-vinyl">
+      <div className="wr-vinyl-record" aria-hidden>
+        <div className="wr-vinyl-spin">
+          <SongCover song={song} size={480} className="wr-vinyl-label" />
+          <span className="wr-vinyl-hole" />
+        </div>
+        <span className="wr-vinyl-light" />
+      </div>
+      <div className="wr-vinyl-sleeve">
+        <SongCover song={song} size={1200} className="wr-cover wr-cover-xl" />
+        <span className="wr-vinyl-gloss" aria-hidden />
+      </div>
+    </div>
+  );
+}
+
 /** A big number that counts up once when its card arrives (still under reduced motion: CSS). */
-function Big({ value, unit }: { value: number; unit?: string }) {
+export function Big({ value, unit }: { value: number; unit?: string }) {
   return (
     <span className="wr-big">
       <span className="wr-big-n">{formatCount(value)}</span>
@@ -79,7 +101,7 @@ function Big({ value, unit }: { value: number; unit?: string }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+export function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="wr-well">
       <span className="wr-well-v">{value}</span>
@@ -117,10 +139,7 @@ const BODIES: Record<WrapCard["key"], Body> = {
     const song = stats.top_songs[0];
     return (
       <div className="wr-prize">
-        <div className="wr-disc-wrap">
-          <span className="wr-disc" aria-hidden />
-          <SongCover song={song} size={1200} className="wr-cover wr-cover-xl" />
-        </div>
+        <Vinyl song={song} />
         <p className="wr-song-title">{song.title ?? "Not available"}</p>
         <p className="wr-song-act">{song.act ?? "Not available"}</p>
         <p className="wr-meta">

@@ -47,6 +47,7 @@ REGISTERED_JOBS = (
     "run_media_jobs",
     "release_scheduled",
     "send_scheduled_artist_mail",
+    "build_corner_room_wraps",
 )
 
 

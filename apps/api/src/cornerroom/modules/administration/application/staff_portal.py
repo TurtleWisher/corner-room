@@ -33,7 +33,6 @@ from cornerroom.modules.commerce.application.sales import SOLD_ORDER_STATUSES
 from cornerroom.modules.commerce.domain.models import Order
 from cornerroom.modules.identity.domain.models import User
 from cornerroom.modules.identity.domain.staff_invites import StaffInvite
-from cornerroom.modules.royalties.domain.artist_rates import ArtistRoyaltyRate
 
 # Bangladesh keeps one offset all year (D-TIME-01 shows times in Asia/Dhaka).
 DHAKA = timezone(timedelta(hours=6))
@@ -162,27 +161,9 @@ class StaffPortalService:
         return {"upcoming_events": int(upcoming or 0), "draft_events": int(drafts or 0)}
 
     async def _royalties(self) -> dict[str, Any]:
-        from cornerroom.modules.royalties.application.artist_rates import ArtistRatesService, _spans
-        from cornerroom.modules.royalties.domain.artist_rates import rate_at
+        from cornerroom.modules.royalties.application.artist_rates import ArtistRatesService
 
-        svc = ArtistRatesService(self.session, clock=self.clock)
-        lines = await svc.sale_lines()
-        ids = list({line.artist_id for line in lines})
-        rates = await svc.rates_for(ids)
-        no_rate = 0
-        acts_without = set()
-        for line in lines:
-            if rate_at(_spans(rates.get(line.artist_id, [])), line.made_at) is None:
-                no_rate += 1
-                acts_without.add(line.artist_id)
-        with_rate = await self.session.scalar(
-            select(func.count(func.distinct(ArtistRoyaltyRate.artist_id))).where(ArtistRoyaltyRate.effective_to.is_(None))
-        )
-        return {
-            "artists_with_rate": int(with_rate or 0),
-            "sales_without_rate": no_rate,
-            "artists_waiting_for_rate": len(acts_without),
-        }
+        return await ArtistRatesService(self.session, clock=self.clock).overview()
 
     async def _staff(self, now: datetime) -> dict[str, Any]:
         roles = await self.accounts.platform_roles()

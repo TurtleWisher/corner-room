@@ -1,7 +1,7 @@
 /* Corner Room Wrap (owner, 2026-11-28, D-WRAP-01): the pure rules of the story. The API decides
  * every number and which cards a person gets; these only word, order, time and colour them. */
 
-import type { WrapCardKey, WrapCardSetting, WrapDayPart, WrapLook, WrapStats, WrapStatus } from "@/features/wraps/api";
+import type { WrapCardKey, WrapDayPart, WrapLook, WrapStats, WrapStatus } from "@/features/wraps/api";
 import { formatCount } from "@/lib/format/count";
 
 export type WrapWorld = "ember" | "sky";
@@ -214,7 +214,7 @@ export function transitionWords(from: WrapStatus, to: WrapStatus): { label: stri
   return { label: "End it", confirm: "Fans can't open it any more. Its counts stay here." };
 }
 
-export function moveCard(cards: WrapCardSetting[], index: number, step: -1 | 1): WrapCardSetting[] {
+export function moveCard<T>(cards: T[], index: number, step: -1 | 1): T[] {
   const to = index + step;
   if (to < 0 || to >= cards.length) return cards;
   const next = [...cards];
@@ -291,4 +291,69 @@ export function easeOut(x: number): number {
 /** A number counting up from 0 over `dur` seconds, landing exactly on the real value. */
 export function countUp(value: number, local: number, dur = 1.1): number {
   return Math.round(value * easeOut(local / dur));
+}
+
+/* --- the year as a flash of typefaces (owner, 2026-11-29) ----------------------------------------
+ * Minimal, not a lit sign: the year flicks through typefaces at lightning speed, faster and faster,
+ * then lands still in Archivo. Most faces are Archivo itself stretched and weighted to its ends;
+ * a few are the device's own serif, mono and condensed faces, there only for a few milliseconds.
+ * The landed face is always Archivo (brand: numerals are Archivo; Sikat has none). */
+
+export type YearFamily = "ui" | "serif" | "mono" | "condensed";
+export type YearFace = { family: YearFamily; weight: number; stretch: number; italic: boolean };
+
+export const YEAR_LANDED: YearFace = { family: "ui", weight: 700, stretch: 112, italic: false };
+
+export const YEAR_FACES: readonly YearFace[] = [
+  { family: "ui", weight: 100, stretch: 62, italic: false },
+  { family: "serif", weight: 700, stretch: 100, italic: true },
+  { family: "ui", weight: 900, stretch: 125, italic: false },
+  { family: "mono", weight: 400, stretch: 100, italic: false },
+  { family: "ui", weight: 300, stretch: 125, italic: true },
+  { family: "condensed", weight: 700, stretch: 100, italic: false },
+  { family: "ui", weight: 900, stretch: 62, italic: false },
+  { family: "serif", weight: 400, stretch: 100, italic: false },
+  { family: "ui", weight: 200, stretch: 100, italic: false },
+  { family: "mono", weight: 700, stretch: 100, italic: true },
+  { family: "ui", weight: 600, stretch: 80, italic: true },
+  { family: "condensed", weight: 400, stretch: 100, italic: false },
+];
+
+/** How long the flash lasts before the year lands. */
+export const YEAR_FLASH_MS = 1150;
+const YEAR_FIRST_STEP_MS = 120;
+const YEAR_STEP_SHRINK = 0.84;
+const YEAR_STEP_MIN_MS = 30;
+
+/** Font stacks for each family; `ui` is the page's Archivo (passed in, so canvas can use it too). */
+export function yearFamily(family: YearFamily, ui: string): string {
+  switch (family) {
+    case "serif":
+      return 'Georgia, "Times New Roman", serif';
+    case "mono":
+      return '"Courier New", ui-monospace, monospace';
+    case "condensed":
+      return 'Impact, Haettenschweiler, "Arial Narrow", sans-serif';
+    default:
+      return ui;
+  }
+}
+
+/** The face the year shows `ms` after it arrived: each step quicker than the last (lightning
+ * speed), the faces in a fixed scrambled order, then YEAR_LANDED for good. A pure function of
+ * time, so the page, the preview and the video show the same thing. */
+export function yearFaceAt(ms: number): YearFace {
+  if (!(ms >= 0) || ms >= YEAR_FLASH_MS) return YEAR_LANDED;
+  let at = 0;
+  let step = YEAR_FIRST_STEP_MS;
+  for (let k = 0; ; k++) {
+    at += step;
+    if (ms < at) return YEAR_FACES[(k * 5) % YEAR_FACES.length];
+    step = Math.max(YEAR_STEP_MIN_MS, step * YEAR_STEP_SHRINK);
+  }
+}
+
+/** The year's CSS font shorthand for a face. */
+export function yearFont(face: YearFace, sizePx: number, ui: string): string {
+  return `${face.italic ? "italic " : ""}${face.weight} ${sizePx}px ${yearFamily(face.family, ui)}`;
 }

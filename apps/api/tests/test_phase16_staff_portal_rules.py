@@ -144,3 +144,40 @@ def test_uncovered_stretches_before_now() -> None:
     # Earlier stretches filled by covers_earlier rows leave nothing.
     spans = [RateSpan(5000, None, at(5)), RateSpan(5000, at(5), at(10)), RateSpan(6000, at(10), None)]
     assert uncovered_before(spans, now) == []
+
+
+# ----- settings for chosen music and collectible costs (D-ROYALTY-RATE-02) ---------------------
+
+
+def test_a_song_uses_its_own_setting_else_its_release_else_the_act() -> None:
+    from uuid import uuid4
+
+    from cornerroom.modules.royalties.domain.artist_rates import resolve
+
+    song, single, album = uuid4(), uuid4(), uuid4()
+    spans = {
+        ("ALL", None): [RateSpan(5000, None, None)],
+        ("RELEASE", album): [RateSpan(6000, at(0), None)],
+        ("TRACK", song): [RateSpan(8000, at(10), None, 15000, "BDT")],
+    }
+    pick = lambda **kw: resolve(spans, **kw)  # noqa: E731
+    # Before the song's own setting: its first release that has one (the album), else the act.
+    assert pick(item_type="TRACK", ref_id=song, release_ids=[single, album], when=at(5)).share_bps == 6000
+    assert pick(item_type="TRACK", ref_id=song, release_ids=[single], when=at(5)).share_bps == 5000
+    applied = pick(item_type="TRACK", ref_id=song, release_ids=[album], when=at(11))
+    assert applied.share_bps == 8000 and applied.cost_minor == 15000 and applied.scope == ("TRACK", song)
+    assert pick(item_type="RELEASE", ref_id=album, release_ids=[], when=at(-1)).scope == ("ALL", None)
+    assert resolve({}, item_type="RELEASE", ref_id=album, release_ids=[], when=at(1)) is None
+
+
+def test_collectible_cost_comes_off_only_sales_with_a_collectible_and_stops_at_zero() -> None:
+    from cornerroom.modules.royalties.domain.artist_rates import Applied, earned_after_cost
+
+    rate = Applied(("ALL", None), 7000, 15000, "BDT")
+    # ৳500 paid, 70 % = ৳350, minus ৳150 = ৳200.
+    assert earned_after_cost(50000, 0, rate, currency_code="BDT", has_collectible=True) == (20000, 15000)
+    assert earned_after_cost(50000, 0, rate, currency_code="BDT", has_collectible=False) == (35000, 0)
+    # ৳100 paid, 70 % = ৳70: the cost takes it to ৳0, never below.
+    assert earned_after_cost(10000, 0, rate, currency_code="BDT", has_collectible=True) == (0, 7000)
+    assert earned_after_cost(50000, 0, rate, currency_code="USD", has_collectible=True) == (35000, 0)
+    assert earned_after_cost(50000, 0, None, currency_code="BDT", has_collectible=True) == (None, 0)
