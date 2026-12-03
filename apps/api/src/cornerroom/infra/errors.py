@@ -93,6 +93,27 @@ def _request_id(request: Request) -> str | None:
     )
 
 
+def safe_validation_errors(errors: Any) -> list[dict[str, Any]]:
+    """Each validation error as its type, place and message only.
+
+    Raw `input` can be the request's own bytes (a body sent without a JSON content type), which
+    JSON can't carry: the reply itself then crashed into a 500 (live, 2026-12-02). It also echoed
+    what was typed, a password included. `ctx` can hold exception objects. Neither goes out.
+    """
+    out: list[dict[str, Any]] = []
+    for err in errors or []:
+        if not isinstance(err, dict):
+            continue
+        out.append(
+            {
+                "type": str(err.get("type", "")),
+                "loc": [p if isinstance(p, (int, str)) else str(p) for p in err.get("loc", ())],
+                "msg": str(err.get("msg", "")),
+            }
+        )
+    return out
+
+
 def _is_data_error(exc: BaseException) -> bool:
     """True when the database driver rejected a value (asyncpg DataError and its kinds)."""
     seen: BaseException | None = exc
@@ -148,7 +169,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                 detail="Request failed validation",
                 request_id=_request_id(request),
                 instance=redact_path(str(request.url.path)),
-                extras={"errors": exc.errors()},
+                extras={"errors": safe_validation_errors(exc.errors())},
             ),
             media_type="application/problem+json",
         )

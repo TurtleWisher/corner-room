@@ -4,6 +4,9 @@
 
 import { apiFetch } from "@/lib/api/client";
 
+/** Every call that sends a body says it is JSON; without it the API cannot read the body (live 500, 2026-12-02). */
+const JSON_BODY = { "Content-Type": "application/json" };
+
 export type StaffLevel = "OWNER" | "ADMIN" | "STAFF";
 
 export type StaffArea = { key: string; label: string; does: string; group: string };
@@ -50,14 +53,14 @@ export function fetchStaffAccounts(): Promise<StaffAccounts> {
 export function addStaffAccount(body: { email: string; level: "ADMIN" | "STAFF"; areas: string[]; note?: string }) {
   return apiFetch<{ state: "ADDED" | "WAITING"; user_id: string | null; invite_id: string | null }>("/api/v1/staff/accounts", {
     method: "POST",
-    body: JSON.stringify(body),
+    headers: JSON_BODY, body: JSON.stringify(body),
   });
 }
 
 export function changeStaffAccount(userId: string, body: { level: "ADMIN" | "STAFF"; areas: string[] }) {
   return apiFetch<{ level: string; areas: string[] }>(`/api/v1/staff/accounts/${encodeURIComponent(userId)}`, {
     method: "PUT",
-    body: JSON.stringify(body),
+    headers: JSON_BODY, body: JSON.stringify(body),
   });
 }
 
@@ -258,13 +261,13 @@ export function setArtistRate(
   artistId: string,
   body: { share_bps: number; note?: string; cover_earlier: boolean; scope_type: ScopeType; scope_id: string | null; collectible_cost_minor: number | null },
 ): Promise<ArtistRateDetail> {
-  return apiFetch(`/api/v1/staff/royalty-rates/${encodeURIComponent(artistId)}`, { method: "PUT", body: JSON.stringify(body), timeoutMs: 20000 });
+  return apiFetch(`/api/v1/staff/royalty-rates/${encodeURIComponent(artistId)}`, { method: "PUT", headers: JSON_BODY, body: JSON.stringify(body), timeoutMs: 20000 });
 }
 
 export function endArtistRate(artistId: string, scope: { scope_type: ScopeType; scope_id: string | null }, note?: string): Promise<ArtistRateDetail> {
   return apiFetch(`/api/v1/staff/royalty-rates/${encodeURIComponent(artistId)}/end`, {
     method: "POST",
-    body: JSON.stringify({ note, ...scope }),
+    headers: JSON_BODY, body: JSON.stringify({ note, ...scope }),
     timeoutMs: 20000,
   });
 }

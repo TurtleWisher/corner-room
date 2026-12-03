@@ -900,6 +900,16 @@ FEATURES: Final[list[dict]] = [
         ),
         "updates": [
             {
+                "date": "2026-12-02",
+                "kind": "FIXED",
+                "title": "Saving a royalty rate works",
+                "details": (
+                    "Saving or stopping a royalty rate, and adding or changing a staff account, failed with an "
+                    "unexpected error. They now save, and a form the server can't read shows a clear message "
+                    "instead of an error."
+                ),
+            },
+            {
                 "date": "2026-11-29",
                 "kind": "IMPROVED",
                 "title": "Rates for chosen songs and releases, collectible costs, and a cleaner page",
