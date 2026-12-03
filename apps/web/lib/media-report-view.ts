@@ -45,7 +45,7 @@ const FINDING_TEXT: Record<string, string> = {
   CHECKSUM_MISMATCH: "The upload was damaged on the way. Upload it again.",
   UNSUPPORTED_FORMAT: "This isn't a FLAC or WAV file. Export the master as FLAC (preferred) or WAV.",
   LOSSY_SOURCE: "MP3, AAC and other compressed files can't be masters. Export a lossless FLAC or WAV.",
-  WAV_NOT_PCM: "This WAV isn't plain PCM. Export it as a standard PCM WAV (not \"extensible\" or floating point).",
+  WAV_NOT_PCM: "This WAV isn't plain PCM. Export it as a 16-bit or 24-bit PCM WAV (not floating point), or as FLAC.",
   WAV_TRAILING_DATA:
     "The WAV has data after the audio that isn't song details, so the file may be damaged. Export it again from your audio software, or upload it as FLAC.",
   NOT_STEREO: "Masters must be stereo (2 channels).",

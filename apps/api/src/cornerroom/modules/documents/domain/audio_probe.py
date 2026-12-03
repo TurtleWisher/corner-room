@@ -14,6 +14,8 @@ from typing import BinaryIO
 WAVE_FORMAT_PCM = 0x0001
 WAVE_FORMAT_IEEE_FLOAT = 0x0003
 WAVE_FORMAT_EXTENSIBLE = 0xFFFE
+# KSDATAFORMAT_SUBTYPE_PCM: an extensible header that says its samples are ordinary PCM.
+PCM_SUBFORMAT = bytes.fromhex("0100000000001000800000aa00389b71")
 
 
 @dataclass(slots=True)
@@ -131,7 +133,10 @@ def _probe_wav(handle: BinaryIO, size: int) -> AudioFacts:
         facts.duration_ms = int(frames * 1000 / rate)
     if facts.trailing_bytes:
         facts.problems.append("WAV_TRAILING_DATA")
-    if code != WAVE_FORMAT_PCM:
+    # Many tools write 24-bit PCM with the extensible header; the samples are the same
+    # (D-AUDIO-02, 2026-12-03). Float or any other subformat is still refused.
+    extensible_pcm = code == WAVE_FORMAT_EXTENSIBLE and fmt[24:40] == PCM_SUBFORMAT
+    if code != WAVE_FORMAT_PCM and not extensible_pcm:
         facts.problems.append("WAV_NOT_PCM")
     return facts
 
