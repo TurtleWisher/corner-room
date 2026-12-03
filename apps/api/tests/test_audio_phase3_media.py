@@ -69,7 +69,7 @@ def test_probe_reads_real_wav_facts() -> None:
 def test_format_rules_block_non_conforming_masters() -> None:
     assert codes(wav_bytes(channels=1)) == {"NOT_STEREO"}
     assert codes(wav_bytes(rate=22050)) == {"SAMPLE_RATE_TOO_LOW"}
-    assert codes(with_format_code(wav_bytes(), 0xFFFE)) == {"WAV_NOT_PCM"}
+    assert codes(with_format_code(wav_bytes(), 0xFFFE)) == {"WAV_NOT_PCM"}  # extensible without its subformat
     assert "WAV_NOT_PCM" in codes(with_format_code(wav_bytes(), 0x0003))  # float is not plain PCM
     assert codes(wav_bytes() + b"JUNKJUNK") == {"WAV_TRAILING_DATA"}
     assert codes(b"ID3\x03\x00\x00\x00\x00\x00\x00" + b"\x00" * 100) == {"LOSSY_SOURCE"}
@@ -133,6 +133,28 @@ def test_metadata_after_the_audio_is_allowed() -> None:
     assert codes(odd + b"\x00") == set()
     assert codes(_riff(odd + b"\x00" + _info_tags())) == set()
     assert codes(_riff(odd + _info_tags())) == set()
+
+
+def extensible(data: bytes, subformat: int = 1, guid_tail: str = "000000001000800000aa00389b71") -> bytes:
+    """The same WAV with a 40-byte WAVE_FORMAT_EXTENSIBLE header, as FFmpeg and many DAWs write 24-bit."""
+    i = data.index(b"fmt ")
+    base = data[i + 8 : i + 24]
+    bits = struct.unpack("<H", base[14:16])[0]
+    fmt = struct.pack("<H", 0xFFFE) + base[2:] + struct.pack("<HHIH", 22, bits, 3, subformat) + bytes.fromhex(guid_tail)
+    return _riff(data[:i] + _chunk(b"fmt ", fmt) + data[i + 24 :])
+
+
+def test_extensible_header_is_accepted_only_for_plain_pcm() -> None:
+    """D-AUDIO-02 (owner, 2026-12-03)."""
+    for width in (2, 3):
+        data = extensible(wav_bytes(width=width, rate=48000))
+        assert codes(data) == set()
+        f = facts_of(data)
+        assert (f.wav_format_code, f.bit_depth, f.sample_format, f.duration_ms) == (0xFFFE, width * 8, "int", 1000)
+    assert codes(_riff(extensible(wav_bytes(width=3)) + _info_tags())) == set()  # tagged as well
+    assert codes(extensible(wav_bytes(width=3), subformat=3)) == {"WAV_NOT_PCM", "BIT_DEPTH_UNSUPPORTED"}  # float
+    assert codes(extensible(wav_bytes(width=3), subformat=6)) == {"WAV_NOT_PCM"}  # A-law
+    assert codes(extensible(wav_bytes(width=3), guid_tail="ff" * 14)) == {"WAV_NOT_PCM"}  # unknown format
 
 
 def test_real_junk_after_the_audio_is_still_refused() -> None:
@@ -279,10 +301,10 @@ async def test_good_master_is_checked_transcoded_and_ready(client: AsyncClient) 
 @pytest.mark.postgres
 @pytest.mark.asyncio
 async def test_tagged_master_with_metadata_after_the_audio_becomes_ready(client: AsyncClient) -> None:
-    """D-AUDIO-02 (2026-12-02): a WAV with tags written after the audio goes all the way through."""
+    """D-AUDIO-02: a 24-bit WAV with the extensible header and tags after the audio goes all the way through."""
     token = await _staff(client)
     track_id, version_id = await _new_version(client, token)
-    tagged = _riff(wav_bytes(seconds=2.0, rate=48000, width=3) + _info_tags() + _chunk(b"iXML", b"<BWFXML/>"))
+    tagged = _riff(extensible(wav_bytes(seconds=2.0, rate=48000, width=3)) + _info_tags() + _chunk(b"iXML", b"<BWFXML/>"))
     await _upload(client, token, version_id, tagged)
     await _drain_jobs()
     report = await _report(client, token, track_id, version_id)
