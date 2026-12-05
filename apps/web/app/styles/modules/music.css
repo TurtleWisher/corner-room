@@ -281,12 +281,77 @@
   background: color-mix(in srgb, var(--cr-fg) 4%, transparent);
   color: var(--cr-fg-muted, var(--cr-fg));
 }
+/* One calm card per credit (owner, 2026-12-06: "very smooth"): a quiet head (grip, number, Remove),
+   then the fields. Every control in a card shares one height, --credit-control, so a typed name, a
+   picked profile and the role select line up. Rules here carry two classes so they win over the
+   staff console's control padding (staff-console.css) in the black staff world too. */
 .credit-card {
-  transition: border-color var(--cr-dur-component) var(--ease-corner), box-shadow var(--cr-dur-component) var(--ease-corner);
+  --credit-control: 2.75rem;
+  border: 1px solid var(--cr-line);
+  background: color-mix(in srgb, var(--cr-fg) 2.5%, transparent);
+  padding: 0.75rem 1rem 1rem;
+  transition:
+    border-color var(--cr-dur-component) var(--ease-corner),
+    box-shadow var(--cr-dur-component) var(--ease-corner),
+    background-color var(--cr-dur-component) var(--ease-corner);
+}
+main[data-theme="staff"] .credit-card {
+  --credit-control: 2.25rem;
+  padding: 0.625rem 0.875rem 0.875rem;
+}
+.credit-card:hover {
+  border-color: var(--cr-line-strong);
+}
+.credit-card[data-changed] {
+  border-color: color-mix(in srgb, var(--cr-accent) 55%, transparent);
 }
 .credit-card:focus-within {
   border-color: color-mix(in srgb, var(--cr-accent) 70%, transparent);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--cr-accent) 30%, transparent);
+}
+.credit-card[data-dragging] {
+  border-color: var(--cr-accent);
+  background: var(--cr-surface-raised, var(--cr-surface));
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.6);
+}
+/* While a card is dragged the others glide out of its way; only then, so a drop never animates. */
+.credit-list[data-sorting] > .credit-card:not([data-dragging]) {
+  transition: transform 160ms var(--ease-corner);
+}
+.credit-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  margin-bottom: 0.625rem;
+}
+.credit-card .credit-grip {
+  margin-left: -0.375rem;
+  color: var(--cr-fg-muted);
+  transition: color var(--cr-dur-micro) ease;
+}
+.credit-card .credit-grip:hover {
+  color: var(--cr-fg);
+}
+.credit-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--cr-line);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--cr-fg-muted);
+}
+.credit-card .credit-remove {
+  color: var(--cr-fg-muted);
+  transition: color var(--cr-dur-micro) ease;
+}
+.credit-card .credit-remove:hover,
+.credit-card .credit-remove:focus-visible {
+  color: var(--cr-danger);
 }
 .credit-badge {
   border: 1px solid color-mix(in srgb, var(--cr-accent) 60%, transparent);
@@ -296,21 +361,96 @@
   letter-spacing: 0.02em;
   color: var(--cr-fg);
 }
+/* The role select's text stops before its chevron, in the staff world too. */
+.credit-card .credit-fields select {
+  padding-inline-end: 2.5rem;
+}
+
+/* Name: the magnifier has its own slot, and the text always starts after it. */
+.credit-search {
+  position: relative;
+}
+.credit-search-icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  z-index: 1;
+  width: 1rem;
+  height: 1rem;
+  translate: 0 -50%;
+  color: var(--cr-fg-muted);
+  pointer-events: none;
+  transition: color var(--cr-dur-micro) ease;
+}
+.credit-search:focus-within .credit-search-icon {
+  color: var(--cr-accent);
+}
+.credit-search .credit-search-input {
+  padding-inline-start: 2.25rem;
+}
 .credit-linked {
+  min-height: var(--credit-control, 2.75rem);
+  padding: 0.1875rem 0.625rem 0.1875rem 0.25rem;
   border: 1px solid color-mix(in srgb, var(--cr-accent) 45%, transparent);
   background: color-mix(in srgb, var(--cr-accent) 7%, transparent);
   animation: music-rise var(--cr-dur-component) var(--ease-corner) both;
 }
+.credit-linked-kind {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--cr-fg-muted);
+}
+.credit-unlink {
+  color: var(--cr-fg-muted);
+  transition: color var(--cr-dur-micro) ease;
+}
+.credit-unlink:hover {
+  color: var(--cr-fg);
+}
+@media (max-width: 30rem) {
+  .credit-linked-kind {
+    display: none;
+  }
+}
+
+/* Suggestions: a glass list under the field, matching it edge to edge. */
 .credit-suggest {
-  border: 1px solid var(--cr-line);
-  background: color-mix(in srgb, var(--cr-surface) 88%, transparent);
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 20;
+  max-height: 18rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem;
+  border: 1px solid var(--cr-line-strong);
+  background: color-mix(in srgb, var(--cr-surface) 90%, transparent);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.6);
   animation: music-rise 160ms var(--ease-corner) both;
 }
+.credit-suggest-option {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.375rem 0.5rem;
+  cursor: pointer;
+  transition: background-color var(--cr-dur-micro) ease, box-shadow var(--cr-dur-micro) ease;
+}
 .credit-suggest-option[aria-selected="true"] {
-  background: color-mix(in srgb, var(--cr-accent) 16%, transparent);
+  background: color-mix(in srgb, var(--cr-accent) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--cr-accent);
+}
+.credit-suggest-kind {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cr-fg-muted);
 }
 .credit-preview {
   border: 1px solid var(--cr-line);
@@ -321,7 +461,13 @@
   .credit-suggest {
     animation: none;
   }
-  .credit-card {
+  .credit-card,
+  .credit-list[data-sorting] > .credit-card:not([data-dragging]),
+  .credit-card .credit-grip,
+  .credit-card .credit-remove,
+  .credit-search-icon,
+  .credit-unlink,
+  .credit-suggest-option {
     transition: none;
   }
 }
