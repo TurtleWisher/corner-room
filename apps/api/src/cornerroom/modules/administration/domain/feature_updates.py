@@ -520,6 +520,7 @@ FEATURES: Final[list[dict]] = [
             "in, and profiles list where they are credited."
         ),
         "updates": [
+            {"date": "2026-12-06", "kind": "FIXED", "title": "Names start after the search icon", "details": "In the staff release page the search icon no longer covers the first letters of a credit's name, and every credit card is calmer: one height for the role, the name and a picked profile, a quiet number and Remove, a smoother drag and a matching suggestion list, in the staff console and in Studio."},
             {"date": "2026-10-31", "kind": "FIXED", "title": "Fold under the song's own artist", "details": "Musicians always fold under the song's own artist, unless Studio names another act."},
             {"date": "2026-10-31", "kind": "IMPROVED", "title": "Clearer credits", "details": "Musicians fold under their act, Credited on for profiles, clearer editor with profile search."},
             {"date": "2026-10-31", "kind": "FIXED", "title": "Drag keeps the pointer", "details": "Rows slide aside and the drop reorders; keyboard moves keep focus."},
