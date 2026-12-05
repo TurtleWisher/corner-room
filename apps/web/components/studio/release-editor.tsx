@@ -11,7 +11,7 @@ import { ArrowDown, ArrowUp, CalendarClock, ChartLine, ChevronDown, CircleAlert,
 import { Button, ButtonLink, Card, DateTime, ErrorState, Field, Input, Money, Select, Skeleton } from "@/components/ds";
 import { Tabs } from "@/components/ds/tabs";
 import { Textarea } from "@/components/ds/input";
-import { useCredits } from "@/components/music/credits";
+import { useCredits, type Credits } from "@/components/music/credits";
 import { MediaReport } from "@/components/music/media-report";
 import { DeleteRelease } from "@/components/studio/delete-release";
 import { PresalePanel } from "@/components/studio/presale-panel";
@@ -303,7 +303,7 @@ type CreditRow = StudioCredit & { rowKey: string };
  * own name, and for a musician the act they played in. A note above says where changes go, and a
  * preview below shows the credits as fans will. Dragging the handle changes the order (D-CREDITS-04).
  */
-function CreditsEditor({
+export function CreditsEditor({
   track,
   ownAct,
   live,
@@ -312,6 +312,7 @@ function CreditsEditor({
   orderable = editable,
   changing = false,
   reload,
+  sample,
 }: {
   track: StudioTrack;
   /** The release's own artist or band; musicians show under its credit unless another act is chosen. */
@@ -325,8 +326,11 @@ function CreditsEditor({
   /** D-CHANGES-01: saves go into the change request for staff. */
   changing?: boolean;
   reload: Reload;
+  /** Developer board only (/theme-kit/credits): sample profiles instead of the public lists. */
+  sample?: Credits;
 }) {
-  const people = useCredits();
+  const loaded = useCredits();
+  const people = sample ?? loaded;
   const profiles = profilesFrom(people.artists, people.bands);
   const nextKey = useRef(track.credits.length);
   const listRef = useRef<HTMLUListElement>(null);
@@ -377,11 +381,11 @@ function CreditsEditor({
     <div>
       <CreditsNote stage={stage} />
       <p className="mt-3 text-sm text-fg-muted">
-        One card per credit, in the order fans see them. Pick a person&apos;s Corner Room profile when they have one, so their name links to their page and the song
-        shows on their profile. Credits are attribution only; payments are set up separately.
+        One card per credit, in the order fans see them. Type a name; if they are on Corner Room, pick their profile from the list so their name links to their page and
+        the song shows on their profile. Credits are attribution only; payments are set up separately.
       </p>
       {rows.length === 0 ? <p className="mt-3 text-sm text-fg-muted">No credits yet.</p> : null}
-      <ul ref={listRef} className="mt-3 grid gap-3">
+      <ul ref={listRef} className="credit-list mt-3 grid gap-3" data-sorting={drag ? "" : undefined}>
         {rows.map((row, i) => {
           const role = roles.get(row.role_key);
           const musician = row.role_key === "musician";
@@ -390,15 +394,17 @@ function CreditsEditor({
             <li
               key={row.rowKey}
               style={drag ? { transform: `translateY(${drag.from === i ? drag.dy : makeRoom(i, drag.from, drag.to, drag.size)}px)` } : undefined}
-              className={`credit-card relative border p-3 ${drag?.from === i ? "z-10 border-accent bg-surface shadow-lg" : changed ? "border-accent/60" : "border-line"} ${drag && drag.from !== i ? "transition-transform duration-150 ease-out motion-reduce:transition-none" : ""}`}
+              data-dragging={drag?.from === i ? "" : undefined}
+              data-changed={changed ? "" : undefined}
+              className={`credit-card relative ${drag?.from === i ? "z-10" : ""}`}
             >
-              <div className="mb-2 flex items-center gap-2">
+              <div className="credit-head">
                 {orderable ? (
                   <button
                     type="button"
                     data-row={row.rowKey}
                     aria-label={`Move ${who(row)}, place ${i + 1} of ${rows.length}. Drag, or use the up and down arrow keys.`}
-                    className="-ml-1 flex size-8 cursor-grab touch-none items-center justify-center text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:cursor-grabbing"
+                    className="credit-grip flex size-8 cursor-grab touch-none items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:cursor-grabbing"
                     onPointerDown={(e) => {
                       e.preventDefault();
                       e.currentTarget.setPointerCapture(e.pointerId);
@@ -418,19 +424,19 @@ function CreditsEditor({
                       }
                     }}
                   >
-                    <GripVertical aria-hidden="true" className="size-5" />
+                    <GripVertical aria-hidden="true" className="size-4" />
                   </button>
                 ) : null}
-                <span className="cr-num text-xs font-semibold text-fg-muted">{i + 1}</span>
+                <span className="credit-num cr-num">{i + 1}</span>
                 {changed ? <span className="credit-badge">New or edited</span> : null}
                 {editable ? (
-                  <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove ${who(row)}`}>
+                  <Button variant="ghost" size="sm" className="credit-remove ml-auto" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove ${who(row)}`}>
                     <Trash2 aria-hidden="true" /> Remove
                   </Button>
                 ) : null}
               </div>
               <div
-                className={`grid gap-3 md:items-start ${
+                className={`credit-fields grid gap-3 md:items-start ${
                   musician
                     ? "md:grid-cols-2 2xl:grid-cols-[11rem_minmax(0,1fr)_10rem_13rem]"
                     : role?.allows_instrument
