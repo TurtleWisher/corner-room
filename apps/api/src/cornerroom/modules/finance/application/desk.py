@@ -22,6 +22,7 @@ from cornerroom.infra.errors import AppError, ForbiddenError, NotFoundError
 from cornerroom.kernel.auth_context import AuthContext
 from cornerroom.kernel.clock import Clock, SystemClock
 from cornerroom.modules.authorization.application.service import AuthorizationService
+from cornerroom.modules.finance.application.ledger import LedgerService
 from cornerroom.modules.finance.domain.models import (
     FinanceConfig,
     FinanceTransaction,
@@ -82,7 +83,9 @@ class FinanceDeskService:
             raise NotFoundError("Not found") from exc
         return ctx.organization_id
 
-    async def _accounts(self, org_id: UUID) -> list[dict[str, Any]]:
+    async def _accounts(self, org_id: UUID, actor_id: UUID) -> list[dict[str, Any]]:
+        # Like GET /ledger/accounts: a workspace's chart of accounts is set up the first time it's read.
+        await LedgerService(self.session, clock=self.clock).ensure_provisional_coa(org_id, actor_id)
         accounts = list(
             (
                 await self.session.execute(
@@ -248,7 +251,7 @@ class FinanceDeskService:
     async def desk(self, ctx: AuthContext) -> dict[str, Any]:
         org_id = await self._require(ctx)
         journals, journal_counts = await self._journals(org_id)
-        accounts = await self._accounts(org_id)
+        accounts = await self._accounts(org_id, ctx.user_id)
         return {
             "generated_at": self.clock.now(),
             "accounts": accounts,
