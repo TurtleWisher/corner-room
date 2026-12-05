@@ -33,7 +33,7 @@ describe("staffNavSections", () => {
     const sections = staffNavSections(ALL);
     expect(sections.map((s) => s.label)).toEqual(["Live", "Catalog", "Money", "Marketing", "Insight", "Updates", "Admin"]);
     expect(hrefs(sections)).toEqual(
-      expect.arrayContaining(["/staff/finance", "/staff/analytics", "/staff/ops", "/staff/audit", "/staff/users", "/staff/organizations"]),
+      expect.arrayContaining(["/staff/income", "/staff/finance", "/staff/analytics", "/staff/ops", "/staff/audit", "/staff/users", "/staff/organizations"]),
     );
   });
 
