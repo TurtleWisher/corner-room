@@ -307,3 +307,131 @@ export type MusicEarning = {
 export async function fetchMyRoyaltyRates(): Promise<MyActRate[]> {
   return (await apiFetch<{ acts: MyActRate[] }>("/api/v1/me/royalty-rates")).acts;
 }
+
+// ----- Corner Room's income (owner, 2026-12-06, D-INCOME-01) -------------------------------------
+// Worked out by the API from orders and the royalty rates on every read; the page only draws it.
+
+export type IncomePipeline = "SONGS" | "RELEASES" | "PREORDERS" | "FAN_GIFTS" | "PRE_LAUNCH" | "TICKETS";
+export type IncomeState = "KEPT" | "NO_RATE" | "NOT_DECIDED";
+
+export type IncomeBucket = {
+  sales: number;
+  paid_minor: number;
+  refunded_minor: number;
+  net_minor: number;
+  artists_minor: number;
+  cost_minor: number;
+  kept_minor: number;
+  no_rate_sales: number;
+  no_rate_net_minor: number;
+  undecided_net_minor: number;
+};
+
+export type IncomeMilestone = {
+  kind: "FIRST_SALE" | "FIRST_IN" | "FIRST_FOR_ACT" | "SALES" | "PAID_REACHED" | "KEPT_REACHED";
+  at: string;
+  pipeline: IncomePipeline;
+  title: string | null;
+  act_id: string | null;
+  subject_type: "TRACK" | "RELEASE" | "EVENT";
+  subject_id: string | null;
+  amount_minor?: number;
+  count?: number;
+};
+
+export type IncomeSummary = {
+  totals: IncomeBucket & { acts: number; music: number; first_at: string | null; last_at: string | null };
+  pipelines: (IncomeBucket & { key: IncomePipeline; share_bps: number; decided: boolean; first_at: string; last_at: string })[];
+  months: (IncomeBucket & { month: string; by_pipeline: Partial<Record<IncomePipeline, number>> })[];
+  days: { day: string; sales: number; net_minor: number; kept_minor: number }[];
+  acts: (IncomeBucket & { act_id: string; share_bps: number })[];
+  music: (IncomeBucket & { subject_type: "TRACK" | "RELEASE"; subject_id: string; title: string | null; act_id: string | null })[];
+  events: (IncomeBucket & { event_id: string | null; title: string | null })[];
+  methods: { method: string; sales: number; net_minor: number; share_bps: number }[];
+  milestones: IncomeMilestone[];
+  records: {
+    best_day: (IncomeBucket & { day: string }) | null;
+    best_month: (IncomeBucket & { month: string }) | null;
+    biggest_order: { at: string; paid_minor: number; lines: number; pipeline: IncomePipeline; title: string | null; order_ref: string } | null;
+  };
+};
+
+export type IncomeLine = {
+  key: string;
+  pipeline: IncomePipeline;
+  at: string;
+  currency_code: string;
+  paid_minor: number;
+  refunded_minor: number;
+  net_minor: number;
+  artists_minor: number | null;
+  cost_minor: number;
+  kept_minor: number | null;
+  state: IncomeState;
+  act_id: string | null;
+  subject_type: "TRACK" | "RELEASE" | "EVENT";
+  subject_id: string | null;
+  title: string | null;
+  order_ref: string | null;
+  method: string | null;
+  collectible: boolean;
+};
+
+export type CornerRoomIncome = {
+  generated_at: string;
+  today: string;
+  currencies: string[];
+  main_currency: string;
+  by_currency: Record<string, IncomeSummary>;
+  acts: Record<string, { name: string; kind: "SOLO" | "BAND"; picture_url: string | null }>;
+  recent: IncomeLine[];
+  total_lines: number;
+  no_money: { music_gift_orders: number; credit_orders: number; credit_held: { currency_code: string; amount_minor: number }[] };
+  tickets_share: "NOT_DECIDED";
+};
+
+export function fetchIncome(): Promise<CornerRoomIncome> {
+  return apiFetch<CornerRoomIncome>("/api/v1/staff/income", { timeoutMs: 30000 });
+}
+
+// ----- the Finance page's one read (owner, 2026-12-06) -------------------------------------------
+
+export type LedgerAccountBalance = {
+  id: string;
+  code: string;
+  name: string;
+  type: "ASSET" | "LIABILITY" | "REVENUE" | "EXPENSE" | string;
+  status: string;
+  provisional: boolean;
+  by_currency: { currency_code: string; debit_minor: number; credit_minor: number; balance_minor: number; entries: number }[];
+};
+
+export type DeskJournal = {
+  id: string;
+  type: string;
+  status: string;
+  source_module: string;
+  source_type: string;
+  occurred_at: string;
+  currency_code: string;
+  amount_minor: number;
+  reversal_of_id: string | null;
+  lines: { account_code: string; account_name: string; direction: "DEBIT" | "CREDIT"; amount_minor: number; currency_code: string }[];
+};
+
+export type ConfigValue = { int_value: number | null; text_value: string | null; updated_at: string } | null;
+
+export type FinanceDesk = {
+  generated_at: string;
+  accounts: LedgerAccountBalance[];
+  type_totals: Record<string, { currency_code: string; balance_minor: number }[]>;
+  journals: DeskJournal[];
+  journal_counts: { total: number; posted: number; by_type: Record<string, number> };
+  config: Record<"payout_minimum_threshold_minor" | "payout_second_approver_threshold_minor" | "payout_schedule" | "tax_rate_bps", ConfigValue>;
+  payment_checks: { status: "SUBMITTED" | "CONFIRMED" | "REJECTED" | string; count: number }[];
+  ledger_gap: { music_sales: number; recorded: number };
+};
+
+export function fetchFinanceDesk(): Promise<FinanceDesk> {
+  return apiFetch<FinanceDesk>("/api/v1/staff/finance/desk", { timeoutMs: 20000 });
+}

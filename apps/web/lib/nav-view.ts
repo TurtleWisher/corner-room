@@ -165,6 +165,8 @@ export function staffNavSections(permissions: string[] | undefined): NavSection[
   if (flags.showFinance || flags.showUsers) money.push({ href: "/staff/customers", label: "Customers and users" });
   // One song's or release's audience, ranked (owner, 2026-11-29, D-AUDIENCE-01): the same staff.
   if (flags.showFinance || flags.showUsers) money.push({ href: "/staff/audience", label: "Music audience" });
+  // How and what Corner Room earns from every source (owner, 2026-12-06, D-INCOME-01).
+  if (flags.showFinance) money.push({ href: "/staff/income", label: "Income" });
   if (flags.showFinance) money.push({ href: "/staff/finance", label: "Finance" });
   // Artist rates and royalty runs (owner, 2026-11-28, D-ROYALTY-RATE-01).
   money.push({ href: "/staff/royalties", label: "Royalties" });

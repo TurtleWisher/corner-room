@@ -906,14 +906,39 @@ FEATURES: Final[list[dict]] = [
         "name": "Finance and royalties",
         "area": "Money",
         "audience": ["Staff", "Artists"],
-        "summary": "Double-entry ledger, settlements, payouts and the royalty engine.",
+        "summary": "Corner Room's income, the double-entry ledger, settlements, payouts and the royalty engine.",
         "description": (
-            "Every payment is booked in a double-entry ledger; royalty runs, statements, settlements and payouts "
-            "are run by finance staff. Each artist or band can have its own royalty percentage, set by staff as "
+            "Money > Income shows how and what Corner Room earns from every source (songs, releases, "
+            "pre-orders, fan gifts, payments made before launch and tickets), sale by sale, with each act's "
+            "share and what Corner Room kept, month by month, by act and by music, with milestones and records. "
+            "Ticket sales, refunds, expenses and payouts are booked in a double-entry ledger, shown on the "
+            "Finance page with every account and journal; royalty runs, statements, settlements and payouts are "
+            "run by finance staff. Each artist or band can have its own royalty percentage, set by staff as "
             "agreed with the artist: it is a share of what fans paid for that act's music and applies to every "
             "sale, and each sale keeps the percentage it was made at."
         ),
         "updates": [
+            {
+                "date": "2026-12-06",
+                "kind": "NEW",
+                "title": "Corner Room income",
+                "details": (
+                    "Money > Income: what Corner Room kept and where every taka fans paid went (refunds, artists' "
+                    "shares, sales with no rate yet, tickets whose share isn't decided), month by month and day by "
+                    "day, each source of money, acts and the music that earned most, how fans paid, milestones such "
+                    "as first sales and money reached, the best day, month and order, and every sale on its own line."
+                ),
+            },
+            {
+                "date": "2026-12-06",
+                "kind": "IMPROVED",
+                "title": "Finance page with real details",
+                "details": (
+                    "Finance now shows what each ledger account holds, journals you can open to see each debit and "
+                    "credit, payment checks, payouts, reconciliation and the payout settings as saved, with a way "
+                    "through to Income and a note when music sales aren't in the ledger yet."
+                ),
+            },
             {
                 "date": "2026-12-02",
                 "kind": "FIXED",

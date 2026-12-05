@@ -24,6 +24,8 @@ from cornerroom.api.deps import db_session, get_auth_context, require_permission
 from cornerroom.kernel.auth_context import AuthContext
 from cornerroom.modules.administration.application.staff_accounts import StaffAccountsService
 from cornerroom.modules.administration.application.staff_portal import StaffPortalService
+from cornerroom.modules.finance.application.desk import FinanceDeskService
+from cornerroom.modules.finance.application.income import IncomeService
 from cornerroom.modules.royalties.application.artist_rates import ArtistRatesService
 
 router = APIRouter(tags=["staff-portal"])
@@ -133,6 +135,19 @@ class RateEndIn(BaseModel):
     note: str | None = Field(default=None, max_length=1000)
     scope_type: Literal["ALL", "RELEASE", "TRACK"] = "ALL"
     scope_id: UUID | None = None
+
+
+# ----- Corner Room's income and the Finance page (owner, 2026-12-06, D-INCOME-01) -------------
+
+
+@router.get("/staff/income")
+async def income(ctx: Ctx, session: Db) -> dict[str, Any]:
+    return await IncomeService(session).overview(ctx)
+
+
+@router.get("/staff/finance/desk")
+async def finance_desk(ctx: Ctx, session: Db) -> dict[str, Any]:
+    return await FinanceDeskService(session).desk(ctx)
 
 
 @router.get("/staff/royalty-rates")
