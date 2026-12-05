@@ -639,9 +639,22 @@ FEATURES: Final[list[dict]] = [
             "in a turning 3D carousel. It keeps turning gently with Reduce Motion on, and phones show the "
             "song, artist and cover. Trending Corner shows the music staff pick as selling and being heard "
             "the most, as real 3D picture CDs turning in a glass carousel over a gloss floor, with a small "
-            "player for the disc in front. The hero and the New releases row show the five newest releases."
+            "player for the disc in front. The hero features the six newest releases, and New releases is a "
+            "row of the twelve newest that moves on by itself, with a thin arrow on each edge."
         ),
         "updates": [
+            {
+                "date": "2026-12-06",
+                "kind": "IMPROVED",
+                "title": "New releases moves by itself",
+                "details": "New releases now holds the twelve newest releases in a row that glides on one release every few seconds and starts over at the end. A thin arrow on each edge, shown when you point at the row (always on phones), steps back or forward, and you can swipe it too. It holds still while you point at it, touch it or move through it with the keyboard, when it is off screen, and for people who prefer less motion.",
+            },
+            {
+                "date": "2026-12-06",
+                "kind": "IMPROVED",
+                "title": "Six releases in the hero",
+                "details": "The hero carousel now features the six newest releases (was five), still taking turns with upcoming events.",
+            },
             {
                 "date": "2026-11-28",
                 "kind": "FIXED",
