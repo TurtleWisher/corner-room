@@ -17,6 +17,7 @@ import { useHomeMotion } from "@/components/home/home-motion";
 import { ClosingCall, ForArtists, HowListeningWorks, Questions, RoomFaces, WorldShift } from "@/components/home/home-sections";
 import { MissionBand } from "@/components/home/mission-band";
 import { PosterTilt } from "@/components/home/poster-tilt";
+import { ReleaseRail } from "@/components/home/release-rail";
 import { StoryEnd } from "@/components/home/story-motion";
 import { TrendingCorner } from "@/components/home/trending-corner";
 import { useCredits } from "@/components/music/credits";
@@ -29,6 +30,7 @@ import { cityFromTimeZone, featuredSlides, upcomingEvents } from "@/lib/home-vie
 import { creditName, sortReleases } from "@/lib/music-view";
 import { showStaffEntry, staffHomeHref } from "@/lib/nav-view";
 import { checkLabel, healthLabel } from "@/lib/ops-view";
+import { RAIL_RELEASES } from "@/lib/release-rail-view";
 import { fetchTrending } from "@/features/trending/api";
 
 function cityOrTitle(event: EventRecord): string {
@@ -271,38 +273,31 @@ function Upcoming({ state }: { state: ReturnType<typeof useAsync<EventRecord[]>>
 
 /* ---------- The Sky world: new releases, then the mission and the Store ---------- */
 
-/** How many of the newest releases the home page's New releases row shows (owner, 2026-11-15: five, for now). */
-const NEW_RELEASES_SHOWN = 5;
-
 function NewReleases() {
   const credits = useCredits();
-  const state = useAsync(() => fetchReleases({ skipAuth: true }).then((p) => sortReleases(p.items).slice(0, NEW_RELEASES_SHOWN)), []);
+  const state = useAsync(() => fetchReleases({ skipAuth: true }).then((p) => sortReleases(p.items).slice(0, RAIL_RELEASES)), []);
   if (state.status === "ok" && state.data.length === 0) return null;
   return (
     <section aria-labelledby="home-releases" className="mx-auto max-w-[90rem] px-4 pb-10 pt-14 md:px-6">
       <SectionHead id="home-releases" index="03" title="New releases" href="/releases" link="All releases" />
       {state.status === "loading" ? (
         <div className="grid grid-cols-2 gap-6 pt-6 md:grid-cols-5">
-          {Array.from({ length: NEW_RELEASES_SHOWN }, (_, i) => (
-            <Skeleton key={i} className={i === 0 ? "col-span-2 aspect-square w-full md:col-span-1" : "aspect-square w-full"} />
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className={i < 2 ? "aspect-square w-full" : "hidden aspect-square w-full md:block"} />
           ))}
         </div>
       ) : state.status === "error" ? (
         <p className="py-8 text-sm text-fg">Releases could not be loaded. Please try again later.</p>
       ) : (
-        <ul data-k className="home-stagger home-tiles grid grid-cols-2 gap-6 pt-6 md:grid-cols-5">
+        // The newest releases in a rail that moves on by itself (owner, 2026-12-06, lib/release-rail-view.ts).
+        <ReleaseRail label="New releases">
           {state.data.map((release, i) => (
-            // On phones the newest one takes the whole row, so five fill the two columns evenly.
-            <li
-              key={release.id}
-              data-lean="8"
-              style={{ ["--n" as string]: i }}
-              className={i === 0 && state.data.length % 2 === 1 ? "home-tile col-span-2 md:col-span-1" : "home-tile"}
-            >
+            // Past the first view the tiles arrive together, so each one stands fully up.
+            <li key={release.id} data-lean="8" style={{ ["--n" as string]: Math.min(i, 4) }} className="home-tile">
               <ReleaseCard release={release} artist={creditName(release, credits.artists, credits.bands)} />
             </li>
           ))}
-        </ul>
+        </ReleaseRail>
       )}
     </section>
   );

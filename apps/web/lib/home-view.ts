@@ -56,8 +56,8 @@ export type HomeFeature =
 
 /** How many events the hero carousel features at most. */
 export const FEATURED_EVENTS = 3;
-/** How many of the newest releases the hero carousel features at most (owner, 2026-11-15: five, for now). */
-export const FEATURED_RELEASES = 5;
+/** How many of the newest releases the hero carousel features at most (owner, 2026-11-15: five; 2026-12-06: six). */
+export const FEATURED_RELEASES = 6;
 
 /**
  * The hero carousel's slides (owner, 2026-10-31): events that are LIVE now first, then the next
