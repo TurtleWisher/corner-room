@@ -48,11 +48,12 @@ export function PersonField({
     return (
       <div className="flex flex-col gap-1.5">
         <span className="font-ui text-[0.8125rem] font-semibold text-fg">Name</span>
-        <div className="credit-linked flex min-h-10 items-center gap-2.5 px-2.5 py-1.5">
+        <div className="credit-linked flex items-center gap-2.5">
           <Avatar name={name} src={linked ? pictureOf(linked) : null} size={28} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-fg">{name}</span>
-            <span className="flex items-center gap-1 text-xs text-fg-muted">
+          {/* One line, the height of the typed field, so a pick never moves the card. */}
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="min-w-0 truncate text-sm font-semibold text-fg">{name}</span>
+            <span className="credit-linked-kind">
               <BadgeCheck aria-hidden="true" className="size-3.5 text-success" /> Corner Room {linked?.kind === "BAND" ? "band" : "artist"}
             </span>
           </span>
@@ -60,7 +61,7 @@ export function PersonField({
             <button
               type="button"
               onClick={() => onLink(null)}
-              className="cr-focus inline-flex items-center gap-1 text-xs font-semibold text-fg-muted hover:text-fg"
+              className="credit-unlink cr-focus inline-flex shrink-0 items-center gap-1 text-xs font-semibold"
               aria-label={`Unlink ${name} and type a name instead`}
             >
               <Link2Off aria-hidden="true" className="size-3.5" /> Change
@@ -80,11 +81,14 @@ export function PersonField({
   return (
     <Field
       label="Name"
-      hint={mustLink ? "Pick their Corner Room profile from the list." : "Type a name. If they are on Corner Room, pick them from the list so the name links to their page."}
+      // Said once above the cards for typed names; a performer must still be picked (owner, 2026-12-06).
+      hint={mustLink ? "Pick their Corner Room profile from the list." : undefined}
     >
       {(c) => (
-        <div className="relative">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
+        // The magnifier sits in its own slot: the field's text always starts after it, in every
+        // world (the staff console's control padding used to pull the text under it).
+        <div className="credit-search">
+          <Search aria-hidden="true" className="credit-search-icon" />
           <Input
             {...c}
             role="combobox"
@@ -93,7 +97,7 @@ export function PersonField({
             aria-controls={listId}
             aria-activedescendant={showing ? `${listId}-${active}` : undefined}
             autoComplete="off"
-            className="pl-9"
+            className="credit-search-input"
             value={row.display_name ?? ""}
             disabled={disabled}
             maxLength={200}
@@ -119,7 +123,7 @@ export function PersonField({
             }}
           />
           {showing ? (
-            <ul id={listId} role="listbox" aria-label="Corner Room profiles" className="credit-suggest absolute inset-x-0 top-full z-20 mt-1 py-1">
+            <ul id={listId} role="listbox" aria-label="Corner Room profiles" className="credit-suggest">
               {matches.map((p, i) => (
                 <li
                   key={p.id}
@@ -130,11 +134,11 @@ export function PersonField({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(p)}
                   onMouseEnter={() => setActive(i)}
-                  className="credit-suggest-option flex cursor-pointer items-center gap-2.5 px-3 py-2"
+                  className="credit-suggest-option"
                 >
                   <Avatar name={p.name} src={pictureOf(p)} size={28} />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">{p.name}</span>
-                  <span className="text-xs text-fg-muted">{p.kind === "BAND" ? "Band" : "Artist"}</span>
+                  <span className="credit-suggest-kind">{p.kind === "BAND" ? "Band" : "Artist"}</span>
                 </li>
               ))}
             </ul>

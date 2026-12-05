@@ -392,6 +392,7 @@ FEATURES: Final[list[dict]] = [
             "administrators and the music's own artist or band listen without buying."
         ),
         "updates": [
+            {"date": "2026-12-03", "kind": "FIXED", "title": "More 24-bit WAV masters upload", "details": "Some audio software saves 24-bit WAVs with a newer kind of header, and those masters were refused as not plain PCM. They are now accepted; floating point WAVs are still refused."},
             {"date": "2026-12-02", "kind": "FIXED", "title": "Tagged WAV masters upload", "details": "WAV masters with song details saved after the audio (title, artist, markers and other tags that audio software and tag editors add) were refused as having extra data after the audio. They are now accepted; only data that isn't a tag is still refused. Buyers' copies never carry these tags."},
             {"date": "2026-11-21", "kind": "IMPROVED", "title": "Admins play every song", "details": "Corner Room's own admins play every song on Corner Room without buying; a label's staff still play only their label's music."},
             {
@@ -519,6 +520,7 @@ FEATURES: Final[list[dict]] = [
             "in, and profiles list where they are credited."
         ),
         "updates": [
+            {"date": "2026-12-06", "kind": "FIXED", "title": "Names start after the search icon", "details": "In the staff release page the search icon no longer covers the first letters of a credit's name, and every credit card is calmer: one height for the role, the name and a picked profile, a quiet number and Remove, a smoother drag and a matching suggestion list, in the staff console and in Studio."},
             {"date": "2026-10-31", "kind": "FIXED", "title": "Fold under the song's own artist", "details": "Musicians always fold under the song's own artist, unless Studio names another act."},
             {"date": "2026-10-31", "kind": "IMPROVED", "title": "Clearer credits", "details": "Musicians fold under their act, Credited on for profiles, clearer editor with profile search."},
             {"date": "2026-10-31", "kind": "FIXED", "title": "Drag keeps the pointer", "details": "Rows slide aside and the drop reorders; keyboard moves keep focus."},
