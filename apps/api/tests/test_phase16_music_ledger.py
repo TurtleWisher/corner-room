@@ -248,7 +248,7 @@ async def test_a_payment_made_before_launch_is_dated_when_it_was_paid(client: As
 @pytest.mark.asyncio
 async def test_a_refund_of_a_sale_the_ledger_never_saw_waits_for_the_catch_up(client: AsyncClient) -> None:
     ops, offer_id, _product = await _released_offer(client, "old")
-    fan = await register_and_login(client, "ml-old@example.com")
+    fan = await register_and_login(client, "ml-oldfan@example.com")
     paid = await _buy(client, fan["access_token"], offer_id)
     await _drain()
     # As if it was sold before this shipped: take its journal away.
