@@ -122,3 +122,36 @@ export function payoutChanges(form: PayoutForm, saved: PayoutForm): { writes: Co
   }
   return { writes, problem: null };
 }
+
+// ----- past music sales (D-LEDGER-MUSIC-01, stage 3) ------------------------------------------------
+
+const many = (n: number, one: string, more: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : more}`;
+
+/** What to know before adding: sales left out or not complete, in plain words. */
+export function catchUpNotes(report: {
+  by_currency: { no_rate_sales: number; held_minor: number }[];
+  other_workspaces: { name: string; sales: number }[];
+  without_workspace: number;
+}): string[] {
+  const out: string[] = [];
+  const noRate = report.by_currency.reduce((n, c) => n + c.no_rate_sales, 0);
+  if (noRate) {
+    out.push(`${many(noRate, "sale has", "sales have")} no royalty rate yet, so nothing is booked as owed for ${noRate === 1 ? "it" : "them"}. Setting a rate later books it by itself.`);
+  }
+  if (report.by_currency.some((c) => c.held_minor > 0)) {
+    out.push("Money for music that isn't out yet stays held until its release day.");
+  }
+  for (const w of report.other_workspaces) {
+    out.push(`${many(w.sales, "sale belongs", "sales belong")} to ${w.name}. Switch to that workspace to add ${w.sales === 1 ? "it" : "them"}.`);
+  }
+  if (report.without_workspace) {
+    out.push(`${many(report.without_workspace, "sale is", "sales are")} of music with no workspace and can't be added until the music has one.`);
+  }
+  return out;
+}
+
+/** "2026-11" reads "November 2026". */
+export function catchUpMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+}

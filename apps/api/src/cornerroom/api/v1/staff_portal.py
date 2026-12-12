@@ -26,6 +26,7 @@ from cornerroom.modules.administration.application.staff_accounts import StaffAc
 from cornerroom.modules.administration.application.staff_portal import StaffPortalService
 from cornerroom.modules.finance.application.desk import FinanceDeskService
 from cornerroom.modules.finance.application.income import IncomeService
+from cornerroom.modules.finance.application.ledger_catch_up import LedgerCatchUpService
 from cornerroom.modules.royalties.application.artist_rates import ArtistRatesService
 
 router = APIRouter(tags=["staff-portal"])
@@ -148,6 +149,19 @@ async def income(ctx: Ctx, session: Db) -> dict[str, Any]:
 @router.get("/staff/finance/desk")
 async def finance_desk(ctx: Ctx, session: Db) -> dict[str, Any]:
     return await FinanceDeskService(session).desk(ctx)
+
+
+# Past music sales the ledger never saw (D-LEDGER-MUSIC-01, stage 3): a report, then the owner's go-ahead.
+
+
+@router.get("/staff/finance/catch-up")
+async def ledger_catch_up_report(ctx: Ctx, session: Db) -> dict[str, Any]:
+    return await LedgerCatchUpService(session).report(ctx)
+
+
+@router.post("/staff/finance/catch-up")
+async def ledger_catch_up_add(ctx: Ctx, session: Db) -> dict[str, int]:
+    return await LedgerCatchUpService(session).add(ctx)
 
 
 @router.get("/staff/royalty-rates")

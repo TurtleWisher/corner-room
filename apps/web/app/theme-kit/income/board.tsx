@@ -6,6 +6,7 @@
 import { FinanceDeskView } from "@/components/staff/finance-desk";
 import { IncomeView } from "@/components/staff/income";
 import type {
+  CatchUpReport,
   CornerRoomIncome,
   FinanceDesk,
   IncomeBucket,
@@ -277,7 +278,25 @@ function sampleDesk(): FinanceDesk {
   };
 }
 
+function samplePast(): CatchUpReport {
+  return {
+    generated_at: "2026-12-12T10:30:00Z", orders: 182, sales: 190, entries: 541, first_at: "2026-09-01T06:00:00Z", last_at: "2026-12-11T14:20:00Z",
+    by_currency: [
+      {
+        currency_code: "BDT", sales: 190, no_rate_sales: 12, sales_minor: 1_482_000, refunds_minor: 45_000, revenue_minor: 1_401_000, held_minor: 36_000, owed_minor: 902_300,
+        months: [
+          { month: "2026-09", sales: 88, sales_minor: 640_000, refunds_minor: 0, released_minor: 640_000, owed_minor: 416_000 },
+          { month: "2026-10", sales: 41, sales_minor: 330_000, refunds_minor: 15_000, released_minor: 0, owed_minor: 200_100 },
+          { month: "2026-11", sales: 47, sales_minor: 396_000, refunds_minor: 30_000, released_minor: 60_000, owed_minor: 236_200 },
+          { month: "2026-12", sales: 14, sales_minor: 116_000, refunds_minor: 0, released_minor: 0, owed_minor: 50_000 },
+        ],
+      },
+    ],
+    other_workspaces: [{ name: "Sample Label", sales: 3 }], without_workspace: 0, can_add: true,
+  };
+}
+
 export function IncomeBoard({ view }: { view: "income" | "finance" }) {
-  if (view === "finance") return <FinanceDeskView desk={sampleDesk()} payouts={[]} mismatches={[]} workspace="Corner Room (sample)" />;
+  if (view === "finance") return <FinanceDeskView desk={sampleDesk()} payouts={[]} mismatches={[]} workspace="Corner Room (sample)" catchUp={{ load: async () => samplePast(), add: async () => ({ added: 182, entries: 541, failed: 0, remaining: 0 }) }} />;
   return <IncomeView data={sampleIncome()} />;
 }

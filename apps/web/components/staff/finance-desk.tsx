@@ -11,12 +11,13 @@
  */
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type ComponentProps, FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, BookOpen, ChevronDown, CircleAlert, Landmark, RefreshCw, Scale, Wallet } from "lucide-react";
 
 import { DateTime, Field, Input, Money, StatusChip } from "@/components/ds";
 import { useSpotlight } from "@/components/ds/spotlight";
 import { StatTile } from "@/components/staff/customers-kit";
+import { LedgerCatchUp } from "@/components/staff/ledger-catch-up";
 import { Button, EmptyState, ErrorState, LoadingState } from "@/components/staff/kit";
 import { useWorkspace } from "@/components/workspace-provider";
 import { fetchFinanceDesk, type DeskJournal, type FinanceDesk } from "@/features/staff-portal/api";
@@ -176,6 +177,7 @@ export function FinanceDeskView({
   workspace,
   onRefresh,
   refreshing,
+  catchUp,
 }: {
   desk: FinanceDesk;
   payouts: PayoutRecord[];
@@ -183,10 +185,14 @@ export function FinanceDeskView({
   workspace: string;
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** The sample board's own report; the page itself asks the API. */
+  catchUp?: Pick<ComponentProps<typeof LedgerCatchUp>, "load" | "add">;
 }) {
   const spotRef = useSpotlight<HTMLDivElement>();
   const [showEmpty, setShowEmpty] = useState(false);
   const gap = desk.ledger_gap;
+  // Stays up after the last past sale is added, so its result can be read.
+  const [hadPast] = useState(gap.music_sales > gap.recorded);
   const waiting = desk.payment_checks.find((c) => c.status === "SUBMITTED")?.count ?? 0;
   const accounts = desk.accounts.filter((a) => showEmpty || a.by_currency.length);
   const unmatched = mismatches.filter((m) => m.status !== "MATCHED").length;
@@ -225,15 +231,7 @@ export function FinanceDeskView({
         <ArrowRight aria-hidden="true" className="fin-income-go" />
       </Link>
 
-      {gap.music_sales > gap.recorded ? (
-        <p className="fin-note cr-cut" role="note">
-          <CircleAlert aria-hidden="true" />
-          <span>
-            The ledger has recorded {formatCount(gap.recorded)} of {formatCount(gap.music_sales)} paid music sales on Corner Room. New sales are recorded as they are paid;
-            the earlier ones are still to be added. Income already counts every one of them from orders.
-          </span>
-        </p>
-      ) : null}
+      {hadPast || gap.music_sales > gap.recorded ? <LedgerCatchUp recorded={gap.recorded} total={gap.music_sales} onAdded={onRefresh} {...catchUp} /> : null}
 
       <div className="cx-tiles" style={{ "--cx-cols": 4 } as React.CSSProperties}>
         {ACCOUNT_TYPES.map((t, i) => {

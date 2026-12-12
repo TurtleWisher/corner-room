@@ -59,7 +59,7 @@ from cornerroom.modules.finance.domain.music_ledger import (
     split_back,
     split_refund,
 )
-from cornerroom.modules.music.domain.models import Release, ReleaseTrack, Track
+from cornerroom.modules.music.domain.models import Release, ReleaseReview, ReleaseTrack, Track
 
 log = structlog.get_logger("finance.music_ledger")
 
@@ -70,7 +70,7 @@ CLAIM_KEY = "presale:"
 
 
 @dataclass(frozen=True, slots=True)
-class _Music:
+class MusicFacts:
     state: OutState
     org_id: UUID | None
     artist_id: UUID | None
@@ -104,7 +104,7 @@ class MusicLedgerService:
 
     # ----- facts -----------------------------------------------------------------------
 
-    async def _music(self, item: OrderItem) -> _Music:
+    async def facts(self, item: OrderItem) -> MusicFacts:
         now = self.clock.now()
         if item.item_type == "RELEASE":
             row = (
@@ -116,11 +116,19 @@ class MusicLedgerService:
                 )
             ).one_or_none()
             if row is None:
-                return _Music(OutState(False), None, None, None)
-            return _Music(
-                out_state(row.status, row.release_at, now), row.primary_org_id,
-                row.primary_artist_id or row.primary_band_id, None,
-            )
+                return MusicFacts(OutState(False), None, None, None)
+            state = out_state(row.status, row.release_at, now)
+            if state.out and state.since is None:
+                # Released before its date: the day staff released it, from the release's history.
+                released = (
+                    await self.session.execute(
+                        select(func.max(ReleaseReview.created_at)).where(
+                            ReleaseReview.release_id == item.ref_id, ReleaseReview.to_status == "RELEASED"
+                        )
+                    )
+                ).scalar_one_or_none()
+                state = OutState(True, released)
+            return MusicFacts(state, row.primary_org_id, row.primary_artist_id or row.primary_band_id, None)
         track = (
             await self.session.execute(
                 select(Track.status, Track.primary_org_id, Track.primary_artist_id, Track.primary_band_id).where(
@@ -129,7 +137,7 @@ class MusicLedgerService:
             )
         ).one_or_none()
         if track is None:
-            return _Music(OutState(False), None, None, item.ref_id)
+            return MusicFacts(OutState(False), None, None, item.ref_id)
         # A song came out with the first released release it is on.
         since = (
             await self.session.execute(
@@ -138,12 +146,12 @@ class MusicLedgerService:
                 .where(ReleaseTrack.track_id == item.ref_id, Release.status == "RELEASED", Release.deleted_at.is_(None))
             )
         ).scalar_one_or_none()
-        return _Music(
+        return MusicFacts(
             out_state(track.status, since, now), track.primary_org_id,
             track.primary_artist_id or track.primary_band_id, item.ref_id,
         )
 
-    async def _organization(self, item: OrderItem, music: _Music) -> UUID | None:
+    async def _organization(self, item: OrderItem, music: MusicFacts) -> UUID | None:
         """The workspace that sells the music: the product's, else the music's own."""
         if item.product_id is not None:
             org_id = (
@@ -252,7 +260,7 @@ class MusicLedgerService:
         ).scalar_one_or_none()
 
     async def _revenue_lines(
-        self, org_id: UUID, amount_minor: int, direction: str, music: _Music
+        self, org_id: UUID, amount_minor: int, direction: str, music: MusicFacts
     ) -> tuple[list[LedgerLineInput], int]:
         """Music revenue, less the platform's take where the workspace has one (Q-P0-07)."""
         net, take = self.books._split_take(amount_minor, await self.books._org_share_bps(org_id))
@@ -278,7 +286,7 @@ class MusicLedgerService:
             key = f"music-purchase:{item.id}"
             if await self._booked(key):
                 continue
-            music = await self._music(item)
+            music = await self.facts(item)
             org_id = await self._organization(item, music)
             if org_id is None:
                 # Never guess whose books a sale belongs to: the Finance page counts it as missing.
@@ -329,7 +337,7 @@ class MusicLedgerService:
 
     async def _recognized(
         self, ctx: AuthContext | None, org_id: UUID, source_type: str, source_id: UUID, net: int,
-        currency: str, journal_id: UUID, music: _Music,
+        currency: str, journal_id: UUID, music: MusicFacts, at: datetime | None = None,
     ) -> Revenue:
         row = await self.books._upsert_revenue(
             organization_id=org_id,
@@ -341,6 +349,7 @@ class MusicLedgerService:
             transaction_id=journal_id,
             actor_id=ctx.user_id if ctx else None,
             track_id=music.track_id,
+            recognized_at=at,
         )
         await self.books._emit_recognized(ctx, row, org_id)
         return row
@@ -356,7 +365,7 @@ class MusicLedgerService:
         balance = await self.balance(order_id)
         if item is None or balance is None:
             return None
-        music = await self._music(item)
+        music = await self.facts(item)
         if music.state.out and balance.held > 0:
             return await self._earn(ctx, order_id, balance, music, at)
         if not music.state.out and balance.earned > 0:
@@ -377,7 +386,7 @@ class MusicLedgerService:
         return f"music-settle:{order_id}:{int(moves) + 1}"
 
     async def _earn(
-        self, ctx: AuthContext | None, order_id: UUID, balance: Balance, music: _Music, at: datetime | None
+        self, ctx: AuthContext | None, order_id: UUID, balance: Balance, music: MusicFacts, at: datetime | None
     ) -> Revenue:
         org_id = balance.organization_id
         credit, net = await self._revenue_lines(org_id, balance.held, "CREDIT", music)
@@ -402,7 +411,7 @@ class MusicLedgerService:
             ctx, org_id, SOURCE_RELEASED, journal.id, net, balance.currency_code, journal.id, music
         )
 
-    async def _hold_again(self, ctx: AuthContext | None, order_id: UUID, balance: Balance, music: _Music) -> None:
+    async def _hold_again(self, ctx: AuthContext | None, order_id: UUID, balance: Balance, music: MusicFacts) -> None:
         music_part, platform_part = split_back(balance.earned, balance.music, balance.platform)
         tags = {"artist_id": music.artist_id, "track_id": music.track_id}
         await self.ledger.post(
@@ -497,7 +506,7 @@ class MusicLedgerService:
             log.info("music_refund_waits_for_catch_up", refund_id=str(refund.id), order_id=str(order.id))
             return
         item = await self._first_music_item(order.id)
-        music = await self._music(item) if item is not None else None
+        music = await self.facts(item) if item is not None else None
         tags = {"artist_id": music.artist_id, "track_id": music.track_id} if music is not None else {}
         from_held, from_earned = split_refund(refund.amount_minor, balance.held)
         await self.ledger.post(

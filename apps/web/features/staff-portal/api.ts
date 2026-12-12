@@ -435,3 +435,42 @@ export type FinanceDesk = {
 export function fetchFinanceDesk(): Promise<FinanceDesk> {
   return apiFetch<FinanceDesk>("/api/v1/staff/finance/desk", { timeoutMs: 20000 });
 }
+
+// ----- past music sales, added to the ledger after a report (D-LEDGER-MUSIC-01, stage 3) -----------
+
+export type CatchUpMonth = { month: string; sales: number; sales_minor: number; refunds_minor: number; released_minor: number; owed_minor: number };
+
+export type CatchUpReport = {
+  generated_at: string;
+  orders: number;
+  sales: number;
+  entries: number;
+  first_at: string | null;
+  last_at: string | null;
+  by_currency: {
+    currency_code: string;
+    sales: number;
+    no_rate_sales: number;
+    sales_minor: number;
+    refunds_minor: number;
+    revenue_minor: number;
+    held_minor: number;
+    owed_minor: number;
+    months: CatchUpMonth[];
+  }[];
+  other_workspaces: { name: string; sales: number }[];
+  without_workspace: number;
+  can_add: boolean;
+};
+
+export type CatchUpResult = { added: number; entries: number; failed: number; remaining: number };
+
+/** What would be booked; writes nothing. */
+export function fetchCatchUp(): Promise<CatchUpReport> {
+  return apiFetch<CatchUpReport>("/api/v1/staff/finance/catch-up", { timeoutMs: 60000 });
+}
+
+/** Books the next batch of past orders; ask again until `remaining` is 0. */
+export function addPastSales(): Promise<CatchUpResult> {
+  return apiFetch<CatchUpResult>("/api/v1/staff/finance/catch-up", { method: "POST", timeoutMs: 120000 });
+}

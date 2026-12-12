@@ -814,23 +814,6 @@
 .fin-income:hover .fin-income-go {
   transform: translateX(4px);
 }
-.fin-note {
-  --cut: 12px;
-  --cut-fill: linear-gradient(150deg, rgb(255 210 122 / 0.1), rgb(255 210 122 / 0.03)), #17130f;
-  --cut-border: rgb(255 210 122 / 0.35);
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.625rem;
-  align-items: start;
-  padding: 0.75rem 1rem;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-.fin-note > svg {
-  width: 1.1rem;
-  height: 1.1rem;
-  color: var(--cr-warning, #ffd27a);
-}
 .fin-toggle {
   display: inline-flex;
   align-items: center;
@@ -977,4 +960,90 @@
   .fin-t {
     animation: none;
   }
+}
+
+/* Past music sales (D-LEDGER-MUSIC-01, stage 3) */
+.fin-past {
+  --cut: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  justify-items: start;
+}
+.fin-past > * {
+  max-width: 100%;
+}
+.fin-past > .cx-section-title,
+.fin-past-currency {
+  width: 100%;
+}
+.fin-past-currency {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-width: 0;
+}
+.fin-past-lede {
+  font-size: 0.8125rem;
+  color: var(--cr-fg-muted);
+}
+.fin-past-table {
+  min-width: 40rem;
+}
+.fin-past-notes {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: 1rem;
+  list-style: disc;
+  font-size: 0.8125rem;
+  color: var(--cr-fg-muted);
+}
+.fin-past-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.fin-past-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  color: #8ef0c8;
+}
+
+/* Nothing widens the page on a phone (2026-12-12): columns never stretch to their content, and a
+   scrolling table keeps its own hidden screen-reader text inside it. */
+.inc,
+.fin,
+.inc .grid,
+.inc .cx-grid-2,
+.fin .cx-grid-2 {
+  min-width: 0;
+}
+.inc,
+.fin,
+.inc .grid.gap-4 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.inc > *,
+.fin > *,
+.inc .grid.gap-4 > *,
+.inc-hero > *,
+.inc-toolbar > * {
+  min-width: 0;
+}
+.inc-hero,
+.inc-toolbar {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1024px) {
+  .inc-hero {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+}
+.inc .overflow-x-auto,
+.fin .overflow-x-auto,
+.inc-months {
+  position: relative;
 }

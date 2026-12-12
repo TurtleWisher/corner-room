@@ -921,6 +921,23 @@ FEATURES: Final[list[dict]] = [
         "updates": [
             {
                 "date": "2026-12-12",
+                "kind": "NEW",
+                "title": "Add past music sales to the ledger",
+                "details": (
+                    "Finance can now report every music sale made before the ledger booked music: what fans paid, "
+                    "refunds, music revenue, money held for release day and what is owed to artists, month by month. "
+                    "The report writes nothing. Staff who may post to the ledger then add them all, each on its own "
+                    "date, and nothing can be added twice."
+                ),
+            },
+            {
+                "date": "2026-12-12",
+                "kind": "FIXED",
+                "title": "Income and Finance fit a phone",
+                "details": "Both pages scrolled sideways on phones. They now stay inside the screen, and only their tables scroll.",
+            },
+            {
+                "date": "2026-12-12",
                 "kind": "IMPROVED",
                 "title": "The ledger shows what Corner Room owes each artist",
                 "details": (
