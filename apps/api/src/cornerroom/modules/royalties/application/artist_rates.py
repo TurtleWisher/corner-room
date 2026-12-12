@@ -143,7 +143,9 @@ class ArtistRatesService:
 
     # ----- facts -----------------------------------------------------------------------
 
-    async def sale_lines(self, artist_ids: list[UUID] | None = None, *, limit: int | None = None) -> list[SaleLine]:
+    async def sale_lines(
+        self, artist_ids: list[UUID] | None = None, *, order_ids: list[UUID] | None = None, limit: int | None = None
+    ) -> list[SaleLine]:
         """Paid music sale lines (newest first), each with its artist and its share of refunds."""
         t = aliased(Track)
         r = aliased(Release)
@@ -192,6 +194,10 @@ class ArtistRatesService:
             if not artist_ids:
                 return []
             stmt = stmt.where(act.in_(artist_ids))
+        if order_ids is not None:
+            if not order_ids:
+                return []
+            stmt = stmt.where(Order.id.in_(order_ids))
         if limit is not None:
             stmt = stmt.limit(limit)
         out: list[SaleLine] = []

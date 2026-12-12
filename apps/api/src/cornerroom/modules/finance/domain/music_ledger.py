@@ -10,7 +10,7 @@ pre-order on Corner Room follow the same rule.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 MUSIC_ITEM_TYPES = frozenset({"TRACK", "RELEASE"})
 MUSIC_PURPOSES = frozenset({"TRACK", "RELEASE"})
@@ -19,6 +19,9 @@ MUSIC_PURPOSES = frozenset({"TRACK", "RELEASE"})
 SOURCE_SALE = "ORDER_ITEM"
 SOURCE_RELEASED = "PRESALE_RELEASED"
 SOURCE_REOPENED = "PRESALE_REOPENED"
+# The act's share of a sale line: the first booking, then each later difference (stage 2).
+SOURCE_SHARE = "SALE_SHARE"
+SOURCE_SHARE_CHANGE = "SALE_SHARE_CHANGE"
 
 # Release and track states before fans can hear the music (music/domain/lifecycle.py).
 NOT_OUT_STATUSES = frozenset(
@@ -74,3 +77,12 @@ def split_back(amount_minor: int, music_minor: int, platform_minor: int) -> tupl
         return amount_minor, 0
     platform = amount_minor * platform_minor // earned
     return amount_minor - platform, platform
+
+
+def share_date(earned_at: datetime, now: datetime, *, first: bool) -> datetime:
+    """The act's share is dated with the sale it belongs to when it is booked right after it, so a
+    sale just before midnight keeps its share in the same month. Anything later (a rate set or
+    changed afterwards, a refund) is dated when it happened."""
+    if first and timedelta(0) <= now - earned_at <= timedelta(hours=2):
+        return earned_at
+    return now
