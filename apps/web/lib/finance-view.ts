@@ -67,6 +67,8 @@ const JOURNAL_WORDS: Record<string, string> = {
 const SOURCE_WORDS: Record<string, string> = {
   PRESALE_RELEASED: "Pre-order now out",
   PRESALE_REOPENED: "Back to pre-order",
+  SALE_SHARE: "Artist's share owed",
+  SALE_SHARE_CHANGE: "Artist's share corrected",
 };
 
 export function journalWords(type: string, sourceType?: string): string {

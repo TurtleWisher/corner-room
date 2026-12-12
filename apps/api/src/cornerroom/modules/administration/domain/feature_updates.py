@@ -922,6 +922,18 @@ FEATURES: Final[list[dict]] = [
             {
                 "date": "2026-12-12",
                 "kind": "IMPROVED",
+                "title": "The ledger shows what Corner Room owes each artist",
+                "details": (
+                    "Each music sale in the ledger now also books its act's share as royalty owed, at the rate on "
+                    "Royalties. Setting a rate for earlier sales, or a refund, books only the difference as its own "
+                    "entry. A pre-order owes its act once the music is out, and a sale with no rate yet owes nothing "
+                    "until one is set. A music-purchase royalty run is refused while artists have their own rates, "
+                    "since it would count the same sales twice."
+                ),
+            },
+            {
+                "date": "2026-12-12",
+                "kind": "IMPROVED",
                 "title": "Music sales are booked in the ledger",
                 "details": (
                     "Every new paid song, release and fan gift is now booked in the ledger, and so are its refunds. "

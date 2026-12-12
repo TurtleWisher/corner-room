@@ -519,6 +519,21 @@ class RoyaltyService:
         await self._staff(ctx, "royalty.read", org_id)
         return list((await self.session.execute(select(RoyaltyRule).order_by(RoyaltyRule.key))).scalars().all())
 
+    async def _refuse_music_pool(self, source_type: str) -> None:
+        """Owner, 2026-12-06 (D-LEDGER-MUSIC-01): while acts have their own rates, every music sale
+        already books its act's share, so a music-purchase pool would owe the same sales twice."""
+        if source_type != "MUSIC_PURCHASE":
+            return
+        from cornerroom.modules.royalties.domain.artist_rates import ArtistRoyaltyRate
+
+        if (await self.session.execute(select(ArtistRoyaltyRate.id).limit(1))).first() is not None:
+            raise AppError(
+                "RATES_IN_USE",
+                "Music sales already pay artists by their own rates",
+                409,
+                "A music-purchase royalty run would count the same sales twice. Use Royalties > Artist rates",
+            )
+
     async def record_recognized_revenue(
         self,
         ctx: AuthContext,
@@ -535,6 +550,7 @@ class RoyaltyService:
         await self._staff(ctx, "royalty.run", org_id)
         if source_type not in POOL_SOURCE_TYPES:
             raise AppError("VALIDATION_ERROR", "Unknown recognized-revenue source_type", 422)
+        await self._refuse_music_pool(source_type)
         Money(amount_minor, currency_code)
         fact = await self._recognized_port(ctx, org_id).record(
             source_type=source_type,
@@ -582,6 +598,7 @@ class RoyaltyService:
         await self._staff(ctx, "royalty.run", org_id)
         if source_type not in POOL_SOURCE_TYPES:
             raise AppError("VALIDATION_ERROR", "Unknown pool source_type", 422)
+        await self._refuse_music_pool(source_type)
         if period_end <= period_start:
             raise AppError("INVALID_PERIOD", "period_end must be after period_start", 422)
         rule = await self.session.get(RoyaltyRule, rule_id)
@@ -618,6 +635,7 @@ class RoyaltyService:
             raise NotFoundError("Revenue pool not found")
         org_id = pool.organization_id or self._workspace(ctx)
         await self._staff(ctx, "royalty.run", org_id)
+        await self._refuse_music_pool(pool.source_type)
         pool_transition_action(pool.status, "FROZEN")
         fact = await self._recognized_port(ctx, org_id).amount_for(
             source_type=pool.source_type,
@@ -755,6 +773,8 @@ class RoyaltyService:
         await self._staff(ctx, "royalty.run", org_id)
         if run_kind not in RUN_KINDS:
             raise AppError("VALIDATION_ERROR", "Unknown run_kind", 422)
+        if run_kind == "PRIMARY":
+            await self._refuse_music_pool(pool.source_type)
         if pool.status != "FROZEN" and not (run_kind == "CORRECTION" and pool.status in {"ALLOCATED", "CLOSED"}):
             raise AppError("INVALID_TRANSITION", "Run requires a frozen pool", 409)
         rule = await self.session.get(RoyaltyRule, pool.rule_id)

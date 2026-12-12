@@ -228,18 +228,29 @@ async def release_scheduled(ctx: dict) -> int:
     return released
 
 
+# The minute of each hour when every act's share is checked, not only the latest changes.
+FULL_SHARES_MINUTE = 7
+
+
 async def settle_music_ledger(ctx: dict) -> int:
     """Pre-orders' money becomes music revenue once their music is out, and goes back to deferred
-    when staff put a release back on pre-sale (owner, 2026-12-06, D-LEDGER-MUSIC-01)."""
+    when staff put a release back on pre-sale; then each act's share owed follows its rates: what
+    changed lately every minute, everything once an hour (owner, 2026-12-06, D-LEDGER-MUSIC-01)."""
+    from cornerroom.modules.finance.application.artist_shares import RECENT, ArtistSharesService
     from cornerroom.modules.finance.application.music_ledger import MusicLedgerService
 
     factory = get_session_factory()
     async with factory() as session:
         settled = await MusicLedgerService(session).settle_due()
         await session.commit()
-    if settled:
-        log.info("music_ledger_settled", orders=settled, operation="finance.music_ledger")
-    return settled
+    async with factory() as session:
+        shares = ArtistSharesService(session)
+        now = shares.clock.now()
+        changed = await shares.settle(None if now.minute == FULL_SHARES_MINUTE else await shares.recent_orders(now - RECENT))
+        await session.commit()
+    if settled or changed:
+        log.info("music_ledger_settled", orders=settled, shares=changed, operation="finance.music_ledger")
+    return settled + changed
 
 
 async def send_scheduled_artist_mail(ctx: dict) -> int:
