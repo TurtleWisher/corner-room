@@ -69,3 +69,18 @@ describe("past music sales (2026-12-12)", () => {
     expect(catchUpMonth("2026-11")).toBe("November 2026");
   });
 });
+
+describe("the ledger against Income (2026-12-12)", () => {
+  it("gives the worst verdict, and an unbalanced journal before anything else", async () => {
+    const { checkSummary, checkReason } = await import("./finance-view");
+    const side = (money: string, shares: string) => ({ money: { verdict: money }, shares: { verdict: shares } });
+    expect(checkSummary({ unbalanced_journals: 0, by_currency: [side("AGREES", "AGREES")] }).verdict).toBe("AGREES");
+    expect(checkSummary({ unbalanced_journals: 0, by_currency: [] }).verdict).toBe("AGREES");
+    expect(checkSummary({ unbalanced_journals: 0, by_currency: [side("AGREES", "EXPLAINED")] }).verdict).toBe("EXPLAINED");
+    expect(checkSummary({ unbalanced_journals: 0, by_currency: [side("EXPLAINED", "DIFFERS")] }).verdict).toBe("DIFFERS");
+    const broken = checkSummary({ unbalanced_journals: 2, by_currency: [side("AGREES", "AGREES")] });
+    expect(broken.verdict).toBe("DIFFERS");
+    expect(broken.text).toContain("2 journals do not balance");
+    expect(checkReason("NOT_OUT")).toContain("once the music is out");
+  });
+});

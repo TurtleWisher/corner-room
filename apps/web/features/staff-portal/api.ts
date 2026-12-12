@@ -474,3 +474,40 @@ export function fetchCatchUp(): Promise<CatchUpReport> {
 export function addPastSales(): Promise<CatchUpResult> {
   return apiFetch<CatchUpResult>("/api/v1/staff/finance/catch-up", { method: "POST", timeoutMs: 120000 });
 }
+
+// ----- does the ledger agree with Income? (D-LEDGER-MUSIC-01, stage 4) ------------------------------
+
+export type CheckVerdict = "AGREES" | "EXPLAINED" | "DIFFERS";
+
+export type LedgerComparison = {
+  verdict: CheckVerdict;
+  income_minor: number;
+  ledger_minor: number;
+  difference_minor: number;
+  reasons: { reason: "NOT_RECORDED" | "NOT_CLAIMED" | "NOT_OUT" | "ROUNDING" | string; amount_minor: number }[];
+  orders: { order_id: string; reason: "DIFFERENT" | "LEDGER_ONLY" | string; income_minor: number; ledger_minor: number }[];
+  orders_total: number;
+};
+
+export type HeldMusic = {
+  subject_type: "TRACK" | "RELEASE";
+  subject_id: string;
+  title: string | null;
+  act: string | null;
+  status: string | null;
+  release_at: string | null;
+  currency_code: string;
+  orders: number;
+  held_minor: number;
+};
+
+export type LedgerCheck = {
+  generated_at: string;
+  unbalanced_journals: number;
+  by_currency: { currency_code: string; held_minor: number; money: LedgerComparison; shares: LedgerComparison }[];
+  held: HeldMusic[];
+};
+
+export function fetchLedgerCheck(): Promise<LedgerCheck> {
+  return apiFetch<LedgerCheck>("/api/v1/staff/finance/check", { timeoutMs: 60000 });
+}

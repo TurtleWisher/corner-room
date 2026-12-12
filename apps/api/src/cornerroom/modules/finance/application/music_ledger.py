@@ -226,18 +226,19 @@ class MusicLedgerService:
         return union_all(sales, moves, refunds).subquery("movements")
 
     async def balance(self, order_id: UUID) -> Balance | None:
+        return (await self.balances(order_id)).get(order_id)
+
+    async def balances(self, order_id: UUID | None = None) -> dict[UUID, Balance]:
+        """What the ledger holds for one music order, or for every one it has."""
         m = self._movements()
-        rows = (
-            await self.session.execute(
-                select(m.c.organization_id, m.c.currency_code, m.c.code, func.sum(m.c.amount))
-                .where(m.c.order_id == order_id)
-                .group_by(m.c.organization_id, m.c.currency_code, m.c.code)
-            )
-        ).all()
-        if not rows:
-            return None
-        out = Balance(rows[0].organization_id, rows[0].currency_code)
-        for _org, _currency, code, amount in rows:
+        stmt = select(
+            m.c.order_id, m.c.organization_id, m.c.currency_code, m.c.code, func.sum(m.c.amount)
+        ).group_by(m.c.order_id, m.c.organization_id, m.c.currency_code, m.c.code)
+        if order_id is not None:
+            stmt = stmt.where(m.c.order_id == order_id)
+        found: dict[UUID, Balance] = {}
+        for oid, org_id, currency, code, amount in (await self.session.execute(stmt)).all():
+            out = found.setdefault(oid, Balance(org_id, currency))
             if code == CODE_DEFERRED_REVENUE:
                 out.held += int(amount)
             elif code == CODE_MUSIC_REVENUE:
@@ -246,7 +247,7 @@ class MusicLedgerService:
                 out.platform += int(amount)
             elif code == CODE_CONTRA_REVENUE:
                 out.refunded -= int(amount)
-        return out
+        return found
 
     async def _first_music_item(self, order_id: UUID) -> OrderItem | None:
         """Every line of a music order is the same song or release (a fan gift has one per person)."""

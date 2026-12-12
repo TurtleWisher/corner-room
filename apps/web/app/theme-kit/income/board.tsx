@@ -7,6 +7,7 @@ import { FinanceDeskView } from "@/components/staff/finance-desk";
 import { IncomeView } from "@/components/staff/income";
 import type {
   CatchUpReport,
+  LedgerCheck,
   CornerRoomIncome,
   FinanceDesk,
   IncomeBucket,
@@ -278,6 +279,26 @@ function sampleDesk(): FinanceDesk {
   };
 }
 
+function sampleCheck(): LedgerCheck {
+  const reason = (r: string, amount_minor: number) => ({ reason: r, amount_minor });
+  return {
+    generated_at: "2026-12-12T10:30:00Z", unbalanced_journals: 0,
+    by_currency: [
+      {
+        currency_code: "BDT", held_minor: 36_000,
+        money: { verdict: "EXPLAINED", income_minor: 1_546_000, ledger_minor: 1_437_000, difference_minor: 109_000, reasons: [reason("NOT_CLAIMED", 50_000), reason("NOT_RECORDED", 59_000)], orders: [], orders_total: 0 },
+        shares: {
+          verdict: "DIFFERS", income_minor: 966_000, ledger_minor: 902_300, difference_minor: 63_700, reasons: [reason("NOT_OUT", 23_400), reason("NOT_RECORDED", 38_350)],
+          orders: [{ order_id: "9f31c2aa-0000-0000-0000-000000000001", reason: "DIFFERENT", income_minor: 10_500, ledger_minor: 8_550 }], orders_total: 1,
+        },
+      },
+    ],
+    held: [
+      { subject_type: "RELEASE", subject_id: "r-9", title: "Low Light", act: "Low Tide", status: "SCHEDULED", release_at: "2026-12-24T14:00:00Z", currency_code: "BDT", orders: 18, held_minor: 36_000 },
+    ],
+  };
+}
+
 function samplePast(): CatchUpReport {
   return {
     generated_at: "2026-12-12T10:30:00Z", orders: 182, sales: 190, entries: 541, first_at: "2026-09-01T06:00:00Z", last_at: "2026-12-11T14:20:00Z",
@@ -297,6 +318,6 @@ function samplePast(): CatchUpReport {
 }
 
 export function IncomeBoard({ view }: { view: "income" | "finance" }) {
-  if (view === "finance") return <FinanceDeskView desk={sampleDesk()} payouts={[]} mismatches={[]} workspace="Corner Room (sample)" catchUp={{ load: async () => samplePast(), add: async () => ({ added: 182, entries: 541, failed: 0, remaining: 0 }) }} />;
+  if (view === "finance") return <FinanceDeskView desk={sampleDesk()} payouts={[]} mismatches={[]} workspace="Corner Room (sample)" catchUp={{ load: async () => samplePast(), add: async () => ({ added: 182, entries: 541, failed: 0, remaining: 0 }) }} check={async () => sampleCheck()} />;
   return <IncomeView data={sampleIncome()} />;
 }
