@@ -911,13 +911,24 @@ FEATURES: Final[list[dict]] = [
             "Money > Income shows how and what Corner Room earns from every source (songs, releases, "
             "pre-orders, fan gifts, payments made before launch and tickets), sale by sale, with each act's "
             "share and what Corner Room kept, month by month, by act and by music, with milestones and records. "
-            "Ticket sales, refunds, expenses and payouts are booked in a double-entry ledger, shown on the "
-            "Finance page with every account and journal; royalty runs, statements, settlements and payouts are "
+            "Music and ticket sales, refunds, expenses and payouts are booked in a double-entry ledger, shown on "
+            "the Finance page with every account and journal; a pre-order is held as money received in advance "
+            "until its music is out; royalty runs, statements, settlements and payouts are "
             "run by finance staff. Each artist or band can have its own royalty percentage, set by staff as "
             "agreed with the artist: it is a share of what fans paid for that act's music and applies to every "
             "sale, and each sale keeps the percentage it was made at."
         ),
         "updates": [
+            {
+                "date": "2026-12-12",
+                "kind": "IMPROVED",
+                "title": "Music sales are booked in the ledger",
+                "details": (
+                    "Every new paid song, release and fan gift is now booked in the ledger, and so are its refunds. "
+                    "A pre-order is held as money received in advance and becomes music revenue when the music comes "
+                    "out. Sales made before today are still to be added; Finance says how many are recorded."
+                ),
+            },
             {
                 "date": "2026-12-06",
                 "kind": "NEW",

@@ -47,7 +47,7 @@ function Journal({ j, i }: { j: DeskJournal; i: number }) {
     <details className="fin-journal cx-rise" style={{ "--i": Math.min(i, 12) } as React.CSSProperties}>
       <summary className="cr-focus">
         <span className="fin-journal-what">
-          <span className="font-semibold">{journalWords(j.type)}</span>
+          <span className="font-semibold">{journalWords(j.type, j.source_type)}</span>
           <span className="cx-quiet">
             {j.source_module.toLowerCase()} · <span className="cx-mono">{j.id.slice(0, 8)}</span>
             {j.reversal_of_id ? " · reverses an earlier journal" : ""}
@@ -229,8 +229,8 @@ export function FinanceDeskView({
         <p className="fin-note cr-cut" role="note">
           <CircleAlert aria-hidden="true" />
           <span>
-            The ledger has recorded {formatCount(gap.recorded)} of {formatCount(gap.music_sales)} paid music sales on Corner Room. Income counts every one of them from
-            orders; recording music sales in the ledger is a separate change still to be decided.
+            The ledger has recorded {formatCount(gap.recorded)} of {formatCount(gap.music_sales)} paid music sales on Corner Room. New sales are recorded as they are paid;
+            the earlier ones are still to be added. Income already counts every one of them from orders.
           </span>
         </p>
       ) : null}

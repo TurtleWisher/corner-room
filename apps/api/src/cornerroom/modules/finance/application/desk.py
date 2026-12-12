@@ -28,7 +28,6 @@ from cornerroom.modules.finance.domain.models import (
     FinanceTransaction,
     LedgerAccount,
     LedgerEntry,
-    Revenue,
 )
 from cornerroom.modules.finance.domain.models_payments import PaymentSubmission
 from cornerroom.modules.royalties.application.artist_rates import ArtistRatesService
@@ -239,10 +238,11 @@ class FinanceDeskService:
         ids = [line.item_id for line in sales]
         recorded = (
             await self.session.execute(
-                select(func.count(func.distinct(Revenue.source_id))).where(
-                    Revenue.source_type == "ORDER_ITEM",
-                    Revenue.category == "MUSIC_PURCHASE",
-                    Revenue.source_id.in_(ids),
+                # The journal, not the revenue row: a pre-order is booked as deferred before it earns.
+                select(func.count(func.distinct(FinanceTransaction.source_id))).where(
+                    FinanceTransaction.source_type == "ORDER_ITEM",
+                    FinanceTransaction.type == "MUSIC_PURCHASE",
+                    FinanceTransaction.source_id.in_(ids),
                 )
             )
         ).scalar_one()
