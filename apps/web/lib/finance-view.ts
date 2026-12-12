@@ -63,7 +63,14 @@ const JOURNAL_WORDS: Record<string, string> = {
   MANUAL_REVENUE: "Revenue added by hand",
 };
 
-export function journalWords(type: string): string {
+/** Pre-orders move between money held and money earned (D-LEDGER-MUSIC-01). */
+const SOURCE_WORDS: Record<string, string> = {
+  PRESALE_RELEASED: "Pre-order now out",
+  PRESALE_REOPENED: "Back to pre-order",
+};
+
+export function journalWords(type: string, sourceType?: string): string {
+  if (sourceType && SOURCE_WORDS[sourceType]) return SOURCE_WORDS[sourceType];
   return JOURNAL_WORDS[type] ?? type.charAt(0) + type.slice(1).toLowerCase().replace(/_/g, " ");
 }
 

@@ -228,6 +228,20 @@ async def release_scheduled(ctx: dict) -> int:
     return released
 
 
+async def settle_music_ledger(ctx: dict) -> int:
+    """Pre-orders' money becomes music revenue once their music is out, and goes back to deferred
+    when staff put a release back on pre-sale (owner, 2026-12-06, D-LEDGER-MUSIC-01)."""
+    from cornerroom.modules.finance.application.music_ledger import MusicLedgerService
+
+    factory = get_session_factory()
+    async with factory() as session:
+        settled = await MusicLedgerService(session).settle_due()
+        await session.commit()
+    if settled:
+        log.info("music_ledger_settled", orders=settled, operation="finance.music_ledger")
+    return settled
+
+
 async def send_scheduled_artist_mail(ctx: dict) -> int:
     """Artists' emails (D-MAIL-02), music gifts (D-GIFT-MUSIC-01) and collectibles (D-CAMPAIGN-03) set for a later time go out when it comes."""
     from cornerroom.modules.commerce.application.artist_mail import ArtistMailService
@@ -284,6 +298,7 @@ class WorkerSettings:
         expire_upload_intents,
         run_media_jobs,
         release_scheduled,
+        settle_music_ledger,
         send_scheduled_artist_mail,
         build_corner_room_wraps,
     ]
@@ -295,6 +310,7 @@ class WorkerSettings:
         cron(process_notification_delivery, second={5, 20, 35, 50}),
         cron(expire_ticket_holds, second={10, 40}),
         cron(release_scheduled, second={30}),
+        cron(settle_music_ledger, second={40}),
         cron(send_scheduled_artist_mail, second={45}),
         cron(expire_upload_intents, minute=set(range(0, 60, 10)), second=25),
         # A whole year of listening can take a while to count: its own timeout, one run at a time.

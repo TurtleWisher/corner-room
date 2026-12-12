@@ -29,6 +29,8 @@ describe("finance page helpers (2026-12-06)", () => {
     const { journalWords, ACCOUNT_TYPE_LABEL } = await import("./finance-view");
     expect(journalWords("MUSIC_PURCHASE")).toBe("Music purchase");
     expect(journalWords("SOMETHING_NEW")).toBe("Something new");
+    expect(journalWords("MUSIC_PURCHASE", "PRESALE_RELEASED")).toBe("Pre-order now out");
+    expect(journalWords("MUSIC_PURCHASE", "ORDER_ITEM")).toBe("Music purchase");
     expect(ACCOUNT_TYPE_LABEL.LIABILITY).toBe("Liabilities");
   });
 
