@@ -18,6 +18,7 @@ import { DateTime, Field, Input, Money, StatusChip } from "@/components/ds";
 import { useSpotlight } from "@/components/ds/spotlight";
 import { StatTile } from "@/components/staff/customers-kit";
 import { LedgerCatchUp } from "@/components/staff/ledger-catch-up";
+import { LedgerCheckPanel } from "@/components/staff/ledger-check";
 import { Button, EmptyState, ErrorState, LoadingState } from "@/components/staff/kit";
 import { useWorkspace } from "@/components/workspace-provider";
 import { fetchFinanceDesk, type DeskJournal, type FinanceDesk } from "@/features/staff-portal/api";
@@ -178,6 +179,7 @@ export function FinanceDeskView({
   onRefresh,
   refreshing,
   catchUp,
+  check,
 }: {
   desk: FinanceDesk;
   payouts: PayoutRecord[];
@@ -187,6 +189,7 @@ export function FinanceDeskView({
   refreshing?: boolean;
   /** The sample board's own report; the page itself asks the API. */
   catchUp?: Pick<ComponentProps<typeof LedgerCatchUp>, "load" | "add">;
+  check?: ComponentProps<typeof LedgerCheckPanel>["load"];
 }) {
   const spotRef = useSpotlight<HTMLDivElement>();
   const [showEmpty, setShowEmpty] = useState(false);
@@ -260,6 +263,8 @@ export function FinanceDeskView({
           );
         })}
       </div>
+
+      <LedgerCheckPanel stamp={desk.generated_at} load={check} />
 
       <section className="cx-glass cr-cut cx-pad" aria-labelledby="fin-accounts" data-spot>
         <div className="cx-section-title">

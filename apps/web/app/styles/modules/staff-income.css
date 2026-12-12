@@ -1047,3 +1047,107 @@
 .inc-months {
   position: relative;
 }
+
+/* Ledger and Income (D-LEDGER-MUSIC-01, stage 4). The state is always words and an icon, colour only adds. */
+.fin-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+[data-verdict="AGREES"] {
+  --verdict: #8ef0c8;
+}
+[data-verdict="EXPLAINED"] {
+  --verdict: #bbedfe;
+}
+[data-verdict="DIFFERS"] {
+  --verdict: #ffd27a;
+}
+.fin-check-sum {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: start;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.fin-check-sum > svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.1rem;
+  color: var(--verdict);
+}
+.fin-check-sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+@media (min-width: 900px) {
+  .fin-check-sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.fin-check-side {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.875rem;
+  border-radius: 0.75rem;
+  background: var(--cx-sink);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.55);
+}
+.fin-check-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.375rem 0.75rem;
+  font-weight: 700;
+}
+.fin-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--verdict);
+}
+.fin-verdict > svg,
+.fin-check-look > svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.fin-check-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.fin-check-pair dt {
+  font-size: 0.75rem;
+  color: var(--cr-fg-muted);
+}
+.fin-check-pair dd {
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.fin-check-reasons {
+  display: grid;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+}
+.fin-check-reasons > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.125rem 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.fin-check-look {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--cr-fg-muted);
+}

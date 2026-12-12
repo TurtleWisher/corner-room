@@ -922,6 +922,17 @@ FEATURES: Final[list[dict]] = [
             {
                 "date": "2026-12-12",
                 "kind": "NEW",
+                "title": "Finance checks the ledger against Income",
+                "details": (
+                    "Ledger and Income on the Finance page compares fans' money and what is owed to artists, order by "
+                    "order. Known differences are explained (past sales not added yet, payments nobody has claimed, "
+                    "pre-orders whose music isn't out), any other order is named, and the money held for music that "
+                    "isn't out is listed by release."
+                ),
+            },
+            {
+                "date": "2026-12-12",
+                "kind": "NEW",
                 "title": "Add past music sales to the ledger",
                 "details": (
                     "Finance can now report every music sale made before the ledger booked music: what fans paid, "

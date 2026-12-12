@@ -155,3 +155,40 @@ export function catchUpMonth(month: string): string {
   const [y, m] = month.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 }
+
+// ----- does the ledger agree with Income? (D-LEDGER-MUSIC-01, stage 4) --------------------------------
+
+export const VERDICT_LABEL: Record<string, string> = {
+  AGREES: "Agrees with Income",
+  EXPLAINED: "Agrees, with known differences",
+  DIFFERS: "Needs a look",
+};
+
+const CHECK_REASON: Record<string, string> = {
+  NOT_RECORDED: "Past sales not added to the ledger yet",
+  NOT_CLAIMED: "Paid before launch, not claimed by the buyer yet",
+  NOT_OUT: "Pre-orders: owed once the music is out",
+  ROUNDING: "Rounding on refunds shared between a gift's people",
+};
+
+export function checkReason(reason: string): string {
+  return CHECK_REASON[reason] ?? reason;
+}
+
+export function orderReason(reason: string): string {
+  return reason === "LEDGER_ONLY" ? "In the ledger, but not a sale on Income" : "The two amounts differ";
+}
+
+/** The one line at the top: the worst verdict of every comparison, and whether the books balance. */
+export function checkSummary(check: {
+  unbalanced_journals: number;
+  by_currency: { money: { verdict: string }; shares: { verdict: string } }[];
+}): { verdict: "AGREES" | "EXPLAINED" | "DIFFERS"; text: string } {
+  const all = check.by_currency.flatMap((c) => [c.money.verdict, c.shares.verdict]);
+  if (check.unbalanced_journals > 0) {
+    return { verdict: "DIFFERS", text: `${many(check.unbalanced_journals, "journal does", "journals do")} not balance. Tell whoever looks after the software before relying on these numbers.` };
+  }
+  if (all.includes("DIFFERS")) return { verdict: "DIFFERS", text: "Some orders differ for a reason that isn't known. A sale made in the last minute can show here until the ledger catches up." };
+  if (all.includes("EXPLAINED")) return { verdict: "EXPLAINED", text: "Every difference has a known reason, listed below." };
+  return { verdict: "AGREES", text: "Music on Income and in the ledger is the same, to the paisa, and every journal balances." };
+}
