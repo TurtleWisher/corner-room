@@ -72,6 +72,7 @@ class RecognitionService:
         track_id: UUID | None = None,
         period_start: datetime | None = None,
         period_end: datetime | None = None,
+        recognized_at: datetime | None = None,
     ) -> Revenue:
         existing = (
             await self.session.execute(
@@ -93,7 +94,7 @@ class RecognitionService:
             source_id=source_id,
             amount_minor=amount_minor,
             currency_code=currency_code,
-            recognized_at=now,
+            recognized_at=recognized_at or now,
             transaction_id=transaction_id,
             event_id=event_id,
             track_id=track_id,

@@ -52,3 +52,20 @@ describe("finance page helpers (2026-12-06)", () => {
     expect(payoutChanges({ ...saved, schedule: "WEEKLY" }, saved).writes).toEqual([{ key: "payout_schedule", text_value: "WEEKLY" }]);
   });
 });
+
+describe("past music sales (2026-12-12)", () => {
+  it("says what is left out or not complete, and nothing otherwise", async () => {
+    const { catchUpNotes, catchUpMonth } = await import("./finance-view");
+    const clean = { by_currency: [{ no_rate_sales: 0, held_minor: 0 }], other_workspaces: [], without_workspace: 0 };
+    expect(catchUpNotes(clean)).toEqual([]);
+    const notes = catchUpNotes({
+      by_currency: [{ no_rate_sales: 1, held_minor: 500 }],
+      other_workspaces: [{ name: "Sample Label", sales: 3 }],
+      without_workspace: 2,
+    });
+    expect(notes).toHaveLength(4);
+    expect(notes[0]).toContain("1 sale has no royalty rate yet");
+    expect(notes[2]).toBe("3 sales belong to Sample Label. Switch to that workspace to add them.");
+    expect(catchUpMonth("2026-11")).toBe("November 2026");
+  });
+});
