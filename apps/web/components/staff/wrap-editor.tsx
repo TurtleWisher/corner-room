@@ -18,7 +18,8 @@ import { Field } from "@/components/ds/field";
 import { Input, Select, Textarea } from "@/components/ds/input";
 import { Tabs } from "@/components/ds/tabs";
 import { WrapCardView } from "@/components/wrap/wrap-cards";
-import { createWrapDither, type WrapDitherScene } from "@/components/wrap/wrap-dither";
+import { DitherBackdrop, sceneVars } from "@/components/wrap/story-frame";
+import type { WrapDitherScene } from "@/components/wrap/wrap-dither";
 import {
   deleteWrap,
   rebuildWrap,
@@ -30,7 +31,9 @@ import {
   type WrapOptions,
   type WrapSettings,
   type WrapStatus,
+  type WrapStyle,
 } from "@/features/wraps/api";
+import { SAMPLE_STYLES, actName, sceneFor, seedOf } from "@/lib/wrap-style-view";
 import { friendlyError } from "@/lib/error-copy";
 import { formatCount } from "@/lib/format/count";
 import {
@@ -41,7 +44,6 @@ import {
   isoToDhakaInput,
   moveCard,
   transitionWords,
-  worldFor,
 } from "@/lib/wrap-view";
 
 type Form = {
@@ -65,7 +67,7 @@ function formOf(w: StaffWrap): Form {
 }
 
 /** Sample numbers for the look preview only (labelled as such on the page; never shown to fans). */
-function sampleWrap(w: StaffWrap, form: Form, firstName: string | null): MyWrap {
+function sampleWrap(w: StaffWrap, form: Form, firstName: string | null, style: WrapStyle): MyWrap {
   const songs = ["Sample song one", "Sample song two", "Sample song three", "Sample song four", "Sample song five"];
   return {
     season: {
@@ -75,6 +77,7 @@ function sampleWrap(w: StaffWrap, form: Form, firstName: string | null): MyWrap 
       intro: form.settings.intro,
       outro: form.settings.outro,
       look: form.settings.look,
+      personal: form.settings.personal,
       dither: form.settings.dither,
       slide_seconds: form.settings.slide_seconds,
       sharing: form.settings.sharing,
@@ -85,6 +88,7 @@ function sampleWrap(w: StaffWrap, form: Form, firstName: string | null): MyWrap 
     enough: true,
     min_listens: form.settings.rules.min_listens,
     cards: [],
+    style: form.settings.personal ? style : null,
     stats: {
       period: { starts_on: form.starts_on, ends_on: form.ends_on },
       listens: 812,
@@ -100,7 +104,11 @@ function sampleWrap(w: StaffWrap, form: Form, firstName: string | null): MyWrap 
       months: Array.from({ length: 12 }, (_, i) => ({ month: `${form.ends_on.slice(0, 4)}-${String(i + 1).padStart(2, "0")}`, listens: [30, 42, 51, 38, 60, 72, 66, 81, 95, 88, 102, 87][i] })),
       streak: { days: 12, from: form.starts_on, to: form.starts_on },
       busiest_day: { day: form.starts_on, listens: 31 },
-      first_song: null,
+      first_song: { track_id: "sample-0", day: form.starts_on, title: "Sample song one", act: "Sample act" },
+      month_songs: [{ month: `${form.ends_on.slice(0, 4)}-11`, track_id: "sample-0", listens: 20, title: "Sample song one", act: "Sample act" }],
+      week: Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => Math.max(0, Math.round(6 * Math.sin(((h - 13) / 24) * Math.PI * 2) + (d > 3 ? 3 : 0) - 1)))),
+      week_peak: { weekday: 4, hour: 19, listens: 8 },
+      days_listened: 140,
       new_songs: 23,
       new_acts: 6,
       new_act_names: ["Sample act", "Second act"],
@@ -128,25 +136,16 @@ function Switch({ on, label, line, onChange }: { on: boolean; label: string; lin
 
 /** The live sample: the real card component in the chosen look over the real dither. */
 function LookPreview({ wrap, cardKey, title, index }: { wrap: MyWrap; cardKey: WrapCardKey; title: string | null; index: number }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<WrapDitherScene | null>(null);
-  const world = worldFor(wrap.season.look, index);
-  const { cell, style, motion } = wrap.season.dither;
-  const speed = motion === "LIVELY" ? 1 : motion === "CALM" ? 0.35 : 0;
-  useEffect(() => {
-    if (!canvas.current) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    scene.current = createWrapDither(canvas.current, world, { cell, style, speed: still ? 0 : speed });
-    return () => scene.current?.destroy();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => scene.current?.setWorld(world), [world]);
-  useEffect(() => scene.current?.setOptions({ cell, style, speed }), [cell, style, speed]);
+  const light = useMemo(
+    () => sceneFor(index, { look: wrap.season.look, hours: wrap.stats.hours, style: wrap.style, seed: seedOf(wrap.season.id) }),
+    [index, wrap.season.look, wrap.stats.hours, wrap.style, wrap.season.id],
+  );
   const card = { key: cardKey, title };
   const ctx = { firstName: wrap.person.first_name, name: wrap.person.name, year: wrap.season.year, stats: wrap.stats };
   return (
-    <div className="wr-root wr-embed" data-world={world} data-look={wrap.season.look}>
-      <canvas ref={canvas} className="wr-dither" aria-hidden />
+    <div className="wr-root wr-embed" data-world={light.world} style={sceneVars(light)}>
+      <DitherBackdrop dither={wrap.season.dither} light={light} sceneRef={scene} />
       <div className="wr-vignette" aria-hidden />
       <div className="wr-stage">
         <span className="wr-badge wre-sample">Sample numbers</span>
@@ -282,7 +281,8 @@ export function WrapEditor({ initial, options, staffFirstName }: { initial: Staf
     });
   };
 
-  const sample = useMemo(() => sampleWrap(wrap, form, staffFirstName), [wrap, form, staffFirstName]);
+  const [act, setAct] = useState(0);
+  const sample = useMemo(() => sampleWrap(wrap, form, staffFirstName, SAMPLE_STYLES[act]), [wrap, form, staffFirstName, act]);
   const cardIndex = Math.max(0, s.cards.filter((c) => c.on).findIndex((c) => c.key === previewKey));
   const previewTitle = s.cards.find((c) => c.key === previewKey)?.title ?? null;
 
@@ -326,8 +326,27 @@ export function WrapEditor({ initial, options, staffFirstName }: { initial: Staf
 
   const look = (
     <div className="grid gap-5">
+      <Switch
+        on={s.personal}
+        label="Everyone gets their own style"
+        line="Colours, light and emblem come from each listener's own hours and habits, with an act like The Midnight Carousel. Off: everyone gets the look below."
+        onChange={(on) => set({ personal: on })}
+      />
+      {s.personal ? (
+        <Field label="Try an act in the sample" hint="Only changes the sample here. Each listener's act is worked out from their own listening.">
+          {(p) => (
+            <Select {...p} value={String(act)} onChange={(e) => setAct(Number(e.target.value))}>
+              {SAMPLE_STYLES.map((x, i) => (
+                <option key={x.seed} value={i}>
+                  {actName(x)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      ) : null}
       <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-semibold">Look</legend>
+        <legend className="mb-1 text-sm font-semibold">{s.personal ? "Look for everyone (used when own styles are off)" : "Look"}</legend>
         {options.looks.map((l) => (
           <label key={l} className="wre-choice" data-on={s.look === l || undefined}>
             <input type="radio" name="wre-look" checked={s.look === l} onChange={() => set({ look: l })} />

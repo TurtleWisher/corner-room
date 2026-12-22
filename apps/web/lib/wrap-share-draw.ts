@@ -7,9 +7,7 @@
 import type { MyWrap } from "@/features/wraps/api";
 import {
   DAY_PART_WORDS,
-  WORLD_TONES,
   YEAR_LANDED,
-  backdropLight,
   bayerAt,
   hexToRgb,
   shareTitle,
@@ -20,10 +18,11 @@ import {
   type YearFace,
 } from "@/lib/wrap-view";
 import { formatCount } from "@/lib/format/count";
+import { RIDE_WORDS, actName, actReason, emblem, emblemLetter, sceneLight, seedOf, type Tones, type WrapScene } from "@/lib/wrap-style-view";
 
 export const SHARE_W = 1080;
 export const SHARE_H = 1920;
-export type ShareDesign = "songs" | "numbers";
+export type ShareDesign = "act" | "songs" | "numbers";
 
 export type ShareAssets = {
   covers: Map<string, CanvasImageSource>;
@@ -35,14 +34,20 @@ const CELL = 12;
 
 let small: HTMLCanvasElement | null = null;
 let smallImg: ImageData | null = null;
-const TONES: Record<WrapWorld, number[][]> = {
-  ember: WORLD_TONES.ember.map(hexToRgb),
-  sky: WORLD_TONES.sky.map(hexToRgb),
-};
+const toneBytes = new Map<Tones, number[][]>();
+function bytesOf(tones: Tones): number[][] {
+  let out = toneBytes.get(tones);
+  if (!out) {
+    out = tones.map(hexToRgb);
+    toneBytes.set(tones, out);
+  }
+  return out;
+}
 
-/** The dithered carnival light at time `t`. While `sweep` is under 1 the card's world rises from the
- * bottom over `previous`, each cell flipping on its own threshold: every cell is one world's tone. */
-export function backdrop(ctx: CanvasRenderingContext2D, world: WrapWorld, t: number, previous: WrapWorld = world, sweep = 1): void {
+/** The card's own dithered light at time `t` (the same fields as the story's backdrop). While
+ * `sweep` is under 1 the card's light rises from the bottom over `previous`, each cell flipping on
+ * its own threshold: every cell is one tone of one card. */
+export function backdrop(ctx: CanvasRenderingContext2D, scene: WrapScene, t: number, previous: WrapScene = scene, sweep = 1): void {
   const cols = SHARE_W / CELL;
   const rows = SHARE_H / CELL;
   if (!small || !smallImg) {
@@ -53,13 +58,16 @@ export function backdrop(ctx: CanvasRenderingContext2D, world: WrapWorld, t: num
   }
   const data = smallImg.data;
   const pointer: [number, number] = [0.84 - 0.08 * Math.sin(t * 0.3), 0.12 + 0.05 * Math.cos(t * 0.23)];
+  const now = bytesOf(scene.tones);
+  const before = bytesOf(previous.tones);
   for (let y = 0; y < rows; y++) {
     const v = (y + 0.5) / rows;
     const reach = Math.max(0, Math.min(1, sweep * 1.6 - (1 - v) * 0.6));
     for (let x = 0; x < cols; x++) {
       const th = bayerAt(x, y);
-      const tones = reach > th ? TONES[world] : TONES[previous];
-      const c = tones[toneAt(backdropLight((x + 0.5) / cols, v, t, pointer), th)];
+      const here = reach > th;
+      const light = sceneLight(here ? scene : previous, (x + 0.5) / cols, v, t, SHARE_W / SHARE_H, pointer);
+      const c = (here ? now : before)[toneAt(light, th)];
       const o = (y * cols + x) * 4;
       data[o] = c[0];
       data[o + 1] = c[1];
@@ -71,6 +79,79 @@ export function backdrop(ctx: CanvasRenderingContext2D, world: WrapWorld, t: num
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(small, 0, 0, SHARE_W, SHARE_H);
   ctx.imageSmoothingEnabled = true;
+  // Darker at the top and bottom, so the logo, title and link read over any light.
+  const shade = ctx.createLinearGradient(0, 0, 0, SHARE_H);
+  shade.addColorStop(0, "rgba(0,0,0,0.72)");
+  shade.addColorStop(0.13, "rgba(0,0,0,0.5)");
+  shade.addColorStop(0.2, "rgba(0,0,0,0)");
+  shade.addColorStop(0.84, "rgba(0,0,0,0)");
+  shade.addColorStop(0.9, "rgba(0,0,0,0.55)");
+  shade.addColorStop(1, "rgba(0,0,0,0.75)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, SHARE_W, SHARE_H);
+}
+
+/** The person's emblem (the same shapes as the story's), `size` across, centred on cx, cy. `grow`
+ * 0..1 opens the petals one after another; `turn` turns the beads. */
+export function drawEmblem(
+  ctx: CanvasRenderingContext2D,
+  o: { hours: readonly number[]; months: readonly number[]; seed: number; scene: Pick<WrapScene, "accent" | "hot" | "world">; cx: number; cy: number; size: number; grow?: number; turn?: number; text?: string; sub?: string; ui: string },
+): void {
+  const e = emblem(o.hours, o.months, o.seed);
+  const k = o.size / 240;
+  const grow = o.grow ?? 1;
+  ctx.save();
+  ctx.translate(o.cx, o.cy);
+  ctx.scale(k, k);
+  ctx.beginPath();
+  ctx.arc(0, 0, e.outer, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.fill();
+  ctx.save();
+  ctx.rotate(o.turn ?? 0);
+  for (const b of e.beads) {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fillStyle = b.on ? "#f6ece6" : "rgba(255,255,255,0.25)";
+    ctx.fill();
+  }
+  ctx.restore();
+  e.petals.forEach((p, i) => {
+    const open = Math.max(0, Math.min(1, grow * 2.2 - (i / 24) * 1.2));
+    if (open <= 0) return;
+    const path = new Path2D(p.d);
+    ctx.save();
+    ctx.scale(open, open);
+    ctx.fillStyle = o.scene.hot;
+    if (p.peak) {
+      ctx.shadowColor = o.scene.accent;
+      ctx.shadowBlur = 14;
+    }
+    ctx.fill(path);
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha *= p.peak ? 1 : 0.22 + p.height * 0.58;
+    ctx.fillStyle = o.scene.accent;
+    ctx.fill(path);
+    ctx.restore();
+  });
+  ctx.beginPath();
+  ctx.arc(0, 0, e.inner - 3, 0, Math.PI * 2);
+  ctx.fillStyle = o.scene.world === "ember" ? "#140707" : "#120f26";
+  ctx.fill();
+  ctx.strokeStyle = o.scene.accent;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  if (o.text) {
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f6ece6";
+    ctx.font = `800 ${o.sub ? 17 : 38}px ${o.ui}`;
+    ctx.fillText(o.text, 0, o.sub ? 4 : 13);
+    if (o.sub) {
+      ctx.font = `600 9px ${o.ui}`;
+      ctx.fillText(o.sub, 0, 17);
+    }
+  }
+  ctx.restore();
 }
 
 /** Marquee bulbs round the edge; `phase` steps the chase (the video moves it, the picture doesn't). */
@@ -231,7 +312,7 @@ export function glass(ctx: CanvasRenderingContext2D, x: number, y: number, w: nu
   ctx.shadowBlur = 80;
   ctx.shadowOffsetY = 40;
   cutRect(ctx, x, y, w, h, 44);
-  ctx.fillStyle = world === "ember" ? "rgba(20,7,7,0.62)" : "rgba(18,15,38,0.62)";
+  ctx.fillStyle = world === "ember" ? "rgba(20,7,7,0.8)" : "rgba(18,15,38,0.8)";
   ctx.fill();
   ctx.restore();
   // Liquid glass: a light from the top-left edge fading down, and a bright rim.
@@ -398,14 +479,15 @@ export function sleeveGloss(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.restore();
 }
 
-/** Draws the whole picture. `world` is the card's world (one only). */
-export function drawWrapShare(ctx: CanvasRenderingContext2D, wrap: MyWrap, design: ShareDesign, world: WrapWorld, a: ShareAssets, host: string | null): void {
+/** Draws the whole picture over the person's own light (one world only). */
+export function drawWrapShare(ctx: CanvasRenderingContext2D, wrap: MyWrap, design: ShareDesign, scene: WrapScene, a: ShareAssets, host: string | null): void {
   const s = wrap.stats;
+  const world = scene.world;
   const { display, ui } = a.fonts;
   const ink = "#f6ece6";
   const muted = world === "ember" ? "#e9c9bd" : "#c9c4ec";
-  const accent = world === "ember" ? "#fcf475" : "#53c8ea";
-  backdrop(ctx, world, design === "songs" ? 2.1 : 5.3);
+  const accent = scene.accent;
+  backdrop(ctx, scene, design === "act" ? 3.4 : design === "songs" ? 2.1 : 5.3);
   bulbs(ctx, world);
 
   const logo = a.logos[world];
@@ -422,7 +504,7 @@ export function drawWrapShare(ctx: CanvasRenderingContext2D, wrap: MyWrap, desig
   ctx.textAlign = "left";
   ctx.fillStyle = accent;
   ctx.font = `700 32px ${ui}`;
-  ctx.fillText(design === "songs" ? "MY TOP SONGS" : "MY YEAR IN MUSIC", cx + pad, y);
+  ctx.fillText(design === "act" ? "MY ACT" : design === "songs" ? "MY TOP SONGS" : "MY YEAR IN MUSIC", cx + pad, y);
   y += 30;
   // "Samiul's 2026 Corner Room Wrap": the person's own name, the year as the lit mark.
   const title = shareTitle(wrap.person.first_name, wrap.season.year, wrap.season.sharing.show_name);
@@ -435,7 +517,48 @@ export function drawWrapShare(ctx: CanvasRenderingContext2D, wrap: MyWrap, desig
   });
   y += 56;
 
-  if (design === "songs") {
+  if (design === "act") {
+    // The emblem, the act and why, then the top song and act in one line each.
+    const mid = cx + cw / 2;
+    drawEmblem(ctx, {
+      hours: s.hours,
+      months: s.months.map((m) => m.listens),
+      seed: wrap.style?.seed ?? seedOf(wrap.season.id),
+      scene,
+      cx: mid,
+      cy: y + 270,
+      size: 560,
+      text: emblemLetter(wrap.person.first_name),
+      ui,
+    });
+    ctx.textAlign = "center";
+    const name = wrap.style ? actName(wrap.style) : s.day_part ? DAY_PART_WORDS[s.day_part].name : "";
+    const line = wrap.style ? RIDE_WORDS[wrap.style.ride].line : s.day_part ? DAY_PART_WORDS[s.day_part].line : "";
+    let ny = y + 660;
+    ctx.font = `400 92px ${display}`;
+    for (const part of wrapLines(ctx, name, cw - pad * 2, 2)) {
+      ctx.fillStyle = scene.hot;
+      ctx.fillText(part, mid + 4, ny + 4);
+      ctx.fillStyle = accent;
+      ctx.fillText(part, mid, ny);
+      ny += 92;
+    }
+    ctx.fillStyle = ink;
+    ctx.font = `700 40px ${ui}`;
+    for (const part of wrapLines(ctx, line, cw - pad * 2, 2)) {
+      ctx.fillText(part, mid, ny);
+      ny += 50;
+    }
+    if (wrap.style) {
+      ctx.fillStyle = muted;
+      ctx.font = `500 34px ${ui}`;
+      for (const part of wrapLines(ctx, actReason(wrap.style, s), cw - pad * 2, 2)) {
+        ctx.fillText(part, mid, ny + 10);
+        ny += 44;
+      }
+    }
+    ctx.textAlign = "left";
+  } else if (design === "songs") {
     const rows = s.top_songs.slice(0, 5);
     const size = 128;
     for (const [i, song] of rows.entries()) {

@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cornerroom.infra.errors import AppError, NotFoundError
 from cornerroom.kernel.auth_context import AuthContext
+from cornerroom.modules.analytics.domain import wrap_styles
 from cornerroom.modules.analytics.domain import wraps as rules
 from cornerroom.modules.analytics.domain.wraps import WrapCount, WrapSeason, WrapSnapshot
 
@@ -88,6 +89,7 @@ class WrapService:
             "intro": settings["intro"],
             "outro": settings["outro"],
             "look": settings["look"],
+            "personal": settings["personal"],
             "dither": settings["dither"],
             "slide_seconds": settings["slide_seconds"],
             "sharing": settings["sharing"],
@@ -151,6 +153,11 @@ class WrapService:
                     .on_conflict_do_nothing(constraint="uq_wrap_snapshots_season_user")
                 )
                 await self.count(season.id, "OPENED")
+            elif int((snap.stats or {}).get("version") or 1) < rules.STATS_VERSION:
+                # Kept before the Wrap had its newer cards: made again once, never counted as opened.
+                stats = rules.jsonable(await self.build(ctx.user_id, season, settings))
+                snap.stats = stats
+                snap.built_at = _now()
             else:
                 stats = snap.stats
         name = await self._display_name(ctx.user_id)
@@ -162,6 +169,8 @@ class WrapService:
             "enough": enough,
             "min_listens": settings["rules"]["min_listens"],
             "cards": rules.cards_for(settings, stats) if enough else [],
+            # Their own act and look; None when staff give everyone the same look.
+            "style": wrap_styles.style_for(stats, user_id=ctx.user_id, season_id=season.id) if settings["personal"] and enough else None,
             "stats": stats,
         }
 
@@ -374,6 +383,7 @@ class WrapService:
         from cornerroom.modules.music.domain.models import Release, Track
 
         track_ids = {s["track_id"] for s in stats["top_songs"]}
+        track_ids |= {m["track_id"] for m in stats.get("month_songs") or []}
         if stats.get("first_song"):
             track_ids.add(stats["first_song"]["track_id"])
         first_buy = (stats.get("bought") or {}).get("first")
@@ -405,6 +415,7 @@ class WrapService:
             {**a, "name": acts.get(a["act_id"], {}).get("name"), "kind": acts.get(a["act_id"], {}).get("kind"), "picture": acts.get(a["act_id"], {}).get("picture")}
             for a in stats["top_acts"]
         ]
+        stats["month_songs"] = [{**m, **song(m["track_id"])} for m in stats.get("month_songs") or []]
         if stats.get("first_song"):
             stats["first_song"] = {**stats["first_song"], **song(stats["first_song"]["track_id"])}
         stats["new_act_names"] = [acts[a]["name"] for a in stats.pop("new_act_ids", []) if a in acts]

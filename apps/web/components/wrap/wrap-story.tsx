@@ -1,7 +1,8 @@
 "use client";
 
 /* The listener's Wrap as a story (owner, 2026-11-28, D-WRAP-01), in the shared story frame. The top
- * songs play through the site's one player, so the music carries on after the Wrap. */
+ * songs play through the site's one player, so the music carries on after the Wrap. Its light,
+ * colours and emblem are the listener's own (2026-12-19, D-WRAP-03). */
 
 import { Play, Share2 } from "lucide-react";
 import Link from "next/link";
@@ -12,6 +13,7 @@ import { StoryFrame } from "@/components/wrap/story-frame";
 import { WrapCardView, Words } from "@/components/wrap/wrap-cards";
 import { WrapShare } from "@/components/wrap/wrap-share";
 import { countWrap, type MyWrap, type WrapCard } from "@/features/wraps/api";
+import { sceneFor, seedOf } from "@/lib/wrap-style-view";
 import { headlineFor, type FillContext } from "@/lib/wrap-view";
 
 export function WrapStory({ wrap, closeHref = "/wrap" }: { wrap: MyWrap; closeHref?: string }) {
@@ -20,6 +22,11 @@ export function WrapStory({ wrap, closeHref = "/wrap" }: { wrap: MyWrap; closeHr
   const player = useOptionalPlayer();
   const ctx: FillContext = { firstName: wrap.person.first_name, name: wrap.person.name, year: wrap.season.year, stats: wrap.stats };
   const songs = wrap.stats.top_songs;
+  const seed = wrap.style?.seed ?? seedOf(wrap.season.id);
+  const sceneAt = useCallback(
+    (i: number) => sceneFor(i, { look: wrap.season.look, hours: wrap.stats.hours ?? [], style: wrap.style, seed }),
+    [wrap.season.look, wrap.stats.hours, wrap.style, seed],
+  );
   const canShare = wrap.season.sharing.on && wrap.enough;
 
   const playFrom = (from: number) => {
@@ -33,7 +40,9 @@ export function WrapStory({ wrap, closeHref = "/wrap" }: { wrap: MyWrap; closeHr
   return (
     <StoryFrame
       name={wrap.season.name}
-      look={wrap.season.look}
+      sceneAt={sceneAt}
+      seed={seed}
+      cardKey={(i) => cards[i]?.key ?? null}
       dither={wrap.season.dither}
       slideSeconds={wrap.season.slide_seconds}
       count={cards.length}

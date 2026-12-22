@@ -1,23 +1,25 @@
 "use client";
 
 /* Corner Room Wrap cards (owner, 2026-11-28, D-WRAP-01). One card per part of the person's look
- * back, drawn as carnival pieces in glass: a ticket booth of numbers, prize discs, a stage of acts,
- * a strength tester for fan rank, a fairground clock, a light show of months, ticket stubs for days
- * in a row. Every number comes from the API; nothing here counts or invents. Sikat is only for
+ * back, drawn as carnival pieces in glass: curtains, rolling counters, a record, a podium, a stage of
+ * acts, a strength tester for fan rank, an emblem grown from their hours, a week of bulbs, a roller
+ * coaster of months, string lights for days in a row and the act their listening makes them
+ * (pieces in wrap-pieces.tsx; owner, 2026-12-19, D-WRAP-03). Every number comes from the API; nothing here counts or invents. Sikat is only for
  * words; every numeral is Archivo (brand). */
 
 import { Play } from "lucide-react";
 import type * as React from "react";
 
 import { CoverArt } from "@/components/brand/cover-art";
+import { ActReveal, CoasterView, Crate, Curtains, Emblem, Odometer, Podium, StringLights, WeekWall } from "@/components/wrap/wrap-pieces";
 import { YEAR_PATTERN, YearMark } from "@/components/wrap/year-mark";
 import type { MyWrap, WrapAct, WrapCard, WrapSong, WrapStats } from "@/features/wraps/api";
 import { coverUrl } from "@/lib/cover-view";
 import { formatCount } from "@/lib/format/count";
+import { RIDE_WORDS, actName, actReason, emblemLetter, lightLine, minutesAsTime, oneInEvery, openingWords, seedOf, weekdayName } from "@/lib/wrap-style-view";
 import {
   CARD_WORDS,
   DAY_PART_WORDS,
-  barHeights,
   biggestMonth,
   fillIn,
   headlineFor,
@@ -91,11 +93,13 @@ export function Vinyl({ song }: { song: Pick<WrapSong, "track_id" | "title"> }) 
   );
 }
 
-/** A big number that counts up once when its card arrives (still under reduced motion: CSS). */
+/** A big number whose digits roll into place when its card arrives (still under reduced motion: CSS). */
 export function Big({ value, unit }: { value: number; unit?: string }) {
   return (
     <span className="wr-big">
-      <span className="wr-big-n">{formatCount(value)}</span>
+      <span className="wr-big-n">
+        <Odometer value={value} />
+      </span>
       {unit ? <span className="wr-big-unit">{unit}</span> : null}
     </span>
   );
@@ -112,31 +116,62 @@ export function Stat({ label, value }: { label: string; value: React.ReactNode }
 
 type Body = (p: { wrap: MyWrap; stats: WrapStats; ctx: FillContext; onPlay: (from: number) => void }) => React.ReactNode;
 
+const monthListens = (s: WrapStats) => s.months.map((m) => m.listens);
+const wrapSeed = (wrap: MyWrap) => wrap.style?.seed ?? seedOf(wrap.season.id);
+
 const BODIES: Record<WrapCard["key"], Body> = {
-  INTRO: ({ wrap, ctx }) => (
-    <div className="wr-intro">
-      <span className="wr-ticket" aria-hidden>
-        <span>Admit one</span>
-        <span className="wr-ticket-year">{wrap.season.year}</span>
-      </span>
-      <p className="wr-tagline">
-        <Words text={fillIn(wrap.season.tagline, ctx)} />
-      </p>
-      {wrap.season.intro ? <p className="wr-lede">{fillIn(wrap.season.intro, ctx)}</p> : null}
-    </div>
-  ),
+  INTRO: ({ wrap, stats, ctx }) => {
+    const card = wrap.cards.find((c) => c.key === "INTRO");
+    const { tagline } = openingWords(headlineFor("INTRO", card?.title ?? null, ctx), fillIn(wrap.season.tagline, ctx));
+    return (
+      <div className="wr-intro">
+        <span className="wr-ticket" aria-hidden>
+          <span>Admit one</span>
+          <span className="wr-ticket-year">{wrap.season.year}</span>
+        </span>
+        {tagline ? (
+          <p className="wr-tagline">
+            <Words text={tagline} />
+          </p>
+        ) : null}
+        {wrap.season.intro ? <p className="wr-lede">{fillIn(wrap.season.intro, ctx)}</p> : null}
+        <Emblem hours={stats.hours} months={monthListens(stats)} seed={wrapSeed(wrap)} className="wr-emblem-back" />
+      </div>
+    );
+  },
   MINUTES: ({ stats }) => (
     <div className="wr-stack">
       <Big value={stats.minutes} unit="minutes" />
+      {minutesAsTime(stats.minutes) ? <p className="wr-lede">{minutesAsTime(stats.minutes)}</p> : null}
       <div className="wr-wells">
-        <Stat label="listens" value={formatCount(stats.listens)} />
-        <Stat label="songs" value={formatCount(stats.songs)} />
-        <Stat label="acts" value={formatCount(stats.acts)} />
+        <Stat label={stats.listens === 1 ? "listen" : "listens"} value={formatCount(stats.listens)} />
+        <Stat label={stats.songs === 1 ? "song" : "songs"} value={formatCount(stats.songs)} />
+        <Stat label={stats.acts === 1 ? "act" : "acts"} value={formatCount(stats.acts)} />
+        {stats.days_listened ? <Stat label={stats.days_listened === 1 ? "day with music" : "days with music"} value={formatCount(stats.days_listened)} /> : null}
       </div>
     </div>
   ),
+  FIRST_SONG: ({ stats }) => {
+    const first = stats.first_song;
+    if (!first) return null;
+    return (
+      <div className="wr-first">
+        <div className="wr-first-ticket">
+          <SongCover song={first} size={480} className="wr-first-cover" />
+          <div className="wr-first-stub">
+            <span className="wr-first-label">First song played</span>
+            <span className="wr-first-day">{new Date(`${first.day}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</span>
+          </div>
+        </div>
+        <p className="wr-song-title">{first.title ?? "Not available"}</p>
+        <p className="wr-song-act">{first.act ?? "Not available"}</p>
+        {stats.listens > 1 ? <p className="wr-lede">{plural(stats.listens - 1, "more listen")} came after it.</p> : null}
+      </div>
+    );
+  },
   TOP_SONG: ({ stats, onPlay }) => {
     const song = stats.top_songs[0];
+    const often = oneInEvery(song.listens, stats.listens);
     return (
       <div className="wr-prize">
         <Vinyl song={song} />
@@ -145,6 +180,7 @@ const BODIES: Record<WrapCard["key"], Body> = {
         <p className="wr-meta">
           {plural(song.listens, "listen")} · {plural(song.minutes, "minute")}
         </p>
+        {often ? <p className="wr-meta">{often}</p> : null}
         <button type="button" className="wr-pill" onClick={() => onPlay(0)}>
           <Play aria-hidden className="size-4" /> Play it
         </button>
@@ -152,28 +188,43 @@ const BODIES: Record<WrapCard["key"], Body> = {
     );
   },
   TOP_SONGS: ({ stats, onPlay }) => (
-    <ol className="wr-stubs">
-      {stats.top_songs.map((s, i) => (
-        <li key={s.track_id} className="wr-stub" style={{ "--i": i } as React.CSSProperties}>
-          <button type="button" className="wr-stub-btn" onClick={() => onPlay(i)} aria-label={`Play ${s.title ?? "song"}`}>
-            <span className="wr-stub-rank">{i + 1}</span>
-            <SongCover song={s} size={160} className="wr-cover wr-cover-sm" />
-            <span className="wr-stub-text">
-              <span className="wr-stub-title">{s.title ?? "Not available"}</span>
-              <span className="wr-stub-act">{s.act ?? "Not available"}</span>
-            </span>
-            <span className="wr-stub-n">{formatCount(s.listens)}</span>
+    <div className="wr-chart">
+      <Podium
+        items={stats.top_songs.slice(0, 3).map((s) => ({ key: s.track_id, title: s.title, act: s.act, listens: s.listens, cover: <SongCover song={s} size={480} /> }))}
+        wrapItem={(item, i, inside) => (
+          <button type="button" className="wr-podium-btn" onClick={() => onPlay(i)} aria-label={`Play ${item.title ?? "song"}`}>
+            {inside}
           </button>
-        </li>
-      ))}
-    </ol>
+        )}
+      />
+      {stats.top_songs.length > 3 ? (
+        <ol className="wr-stubs" start={4}>
+          {stats.top_songs.slice(3).map((s, i) => (
+            <li key={s.track_id} className="wr-stub" style={{ "--i": i + 3 } as React.CSSProperties}>
+              <button type="button" className="wr-stub-btn" onClick={() => onPlay(i + 3)} aria-label={`Play ${s.title ?? "song"}`}>
+                <span className="wr-stub-rank">{i + 4}</span>
+                <SongCover song={s} size={160} className="wr-cover wr-cover-xs" />
+                <span className="wr-stub-text">
+                  <span className="wr-stub-title">{s.title ?? "Not available"}</span>
+                  <span className="wr-stub-act">{s.act ?? "Not available"}</span>
+                </span>
+                <span className="wr-stub-n">{formatCount(s.listens)}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </div>
   ),
   TOP_ACTS: ({ stats }) => {
     const [first, ...rest] = stats.top_acts;
     return (
       <div className="wr-stage-acts">
         <div className="wr-headliner">
-          <span className="wr-spot" aria-hidden />
+          <span className="wr-spot" aria-hidden>
+            <span />
+            <span />
+          </span>
           <ActPicture act={first} className="wr-act-pic wr-act-pic-xl" />
           <p className="wr-song-title">{first.name ?? "Not available"}</p>
           <p className="wr-meta">
@@ -215,36 +266,24 @@ const BODIES: Record<WrapCard["key"], Body> = {
       </div>
     );
   },
-  CLOCK: ({ stats }) => {
-    const heights = barHeights(stats.hours);
+  CLOCK: ({ wrap, stats }) => {
     const part = stats.day_part ? DAY_PART_WORDS[stats.day_part] : null;
     return (
-      <div className="wr-stack">
-        <svg viewBox="-120 -120 240 240" className="wr-clock" role="img" aria-label={`Most listens at ${hourLabel(stats.peak_hour ?? 0)}, Dhaka time`}>
-          <circle r="54" className="wr-clock-face" />
-          {heights.map((h, i) => {
-            const a = (i / 24) * Math.PI * 2 - Math.PI / 2;
-            const r0 = 60;
-            const r1 = 60 + 4 + h * 52;
-            return (
-              <line
-                key={i}
-                x1={Math.cos(a) * r0}
-                y1={Math.sin(a) * r0}
-                x2={Math.cos(a) * r1}
-                y2={Math.sin(a) * r1}
-                className={i === stats.peak_hour ? "wr-clock-bar wr-clock-peak" : "wr-clock-bar"}
-                style={{ "--i": i } as React.CSSProperties}
-              />
-            );
-          })}
-          <text y="-6" textAnchor="middle" className="wr-clock-time">
+      <div className="wr-stack wr-centre">
+        <Emblem
+          hours={stats.hours}
+          months={monthListens(stats)}
+          seed={wrapSeed(wrap)}
+          className="wr-emblem-clock"
+          label={`Most listens at ${hourLabel(stats.peak_hour ?? 0)}, Dhaka time`}
+        >
+          <text y="4" textAnchor="middle" className="wr-clock-time">
             {hourLabel(stats.peak_hour ?? 0)}
           </text>
-          <text y="16" textAnchor="middle" className="wr-clock-sub">
+          <text y="17" textAnchor="middle" className="wr-clock-sub">
             your hour
           </text>
-        </svg>
+        </Emblem>
         {part ? (
           <>
             <p className="wr-song-title">{part.name}</p>
@@ -254,22 +293,29 @@ const BODIES: Record<WrapCard["key"], Body> = {
       </div>
     );
   },
-  MONTHS: ({ stats }) => {
-    const heights = barHeights(stats.months.map((m) => m.listens));
-    const best = biggestMonth(stats.months);
+  WEEK: ({ stats }) => {
+    const peak = stats.week_peak;
+    if (!peak) return null;
     return (
       <div className="wr-stack">
-        <div className="wr-lights" role="img" aria-label={best ? `Most listens in ${monthLabel(best.month)}: ${best.listens}` : "Listens by month"}>
-          {stats.months.map((m, i) => (
-            <span key={m.month} className="wr-light-col" data-best={best?.month === m.month || undefined} style={{ "--h": heights[i], "--i": i } as React.CSSProperties}>
-              <span className="wr-light-bar" />
-              <span className="wr-light-label">{monthLabel(m.month).slice(0, 1)}</span>
-            </span>
-          ))}
-        </div>
+        <WeekWall week={stats.week ?? []} peak={peak} />
+        <p className="wr-song-title">
+          {weekdayName(peak.weekday)}s at {hourLabel(peak.hour)}
+        </p>
+        <p className="wr-lede">Your fullest hour of the week, with {plural(peak.listens, "listen")}.</p>
+      </div>
+    );
+  },
+  MONTHS: ({ stats }) => {
+    const best = biggestMonth(stats.months);
+    const song = best ? stats.month_songs?.find((m) => m.month === best.month) : null;
+    return (
+      <div className="wr-stack">
+        <CoasterView months={stats.months} rider={song ? <SongCover song={song} size={160} className="wr-coaster-cover" /> : null} />
         {best ? (
           <p className="wr-lede">
-            {monthLabel(best.month)} was your biggest month, with {plural(best.listens, "listen")}.
+            {monthLabel(best.month)} was your biggest month, with {plural(best.listens, "listen")}
+            {song?.title ? `. Its song: ${song.title}${song.act ? ` by ${song.act}` : ""}` : ""}.
           </p>
         ) : null}
       </div>
@@ -280,11 +326,7 @@ const BODIES: Record<WrapCard["key"], Body> = {
     return (
       <div className="wr-stack">
         <Big value={days} unit={days === 1 ? "day" : "days"} />
-        <div className="wr-bulbs" aria-hidden>
-          {Array.from({ length: Math.min(days, 21) }, (_, i) => (
-            <span key={i} className="wr-bulb" style={{ "--i": i } as React.CSSProperties} />
-          ))}
-        </div>
+        <StringLights days={days} />
         {stats.busiest_day ? (
           <p className="wr-lede">
             Your busiest day was {new Date(`${stats.busiest_day.day}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}, with{" "}
@@ -303,10 +345,31 @@ const BODIES: Record<WrapCard["key"], Body> = {
           {stats.new_act_names.length ? `, like ${stats.new_act_names.join(", ")}` : ""}.
         </p>
       ) : null}
+      {stats.new_act_names.length ? (
+        <span className="wr-balloons" aria-hidden>
+          {stats.new_act_names.map((n, i) => (
+            <span key={n} className="wr-balloon" style={{ "--i": i } as React.CSSProperties}>
+              {initials(n)}
+            </span>
+          ))}
+        </span>
+      ) : null}
     </div>
   ),
   COLLECTION: ({ stats }) => (
     <div className="wr-stack">
+      <Crate
+        count={stats.bought.songs + stats.bought.releases}
+        front={
+          stats.bought.first && !stats.bought.first.id.startsWith("sample-") ? (
+            <CoverArt
+              src={coverUrl(stats.bought.first.kind === "TRACK" ? { track: stats.bought.first.id } : { release: stats.bought.first.id }, 480)}
+              fallback={<span className="wr-cover-fallback">{initials(stats.bought.first.title)}</span>}
+              className="wr-crate-cover"
+            />
+          ) : null
+        }
+      />
       <div className="wr-wells">
         <Stat label={stats.bought.songs === 1 ? "song" : "songs"} value={formatCount(stats.bought.songs)} />
         <Stat label={stats.bought.releases === 1 ? "release" : "releases"} value={formatCount(stats.bought.releases)} />
@@ -345,12 +408,60 @@ const BODIES: Record<WrapCard["key"], Body> = {
       <Stat label={stats.gifts.received === 1 ? "gift came to you" : "gifts came to you"} value={formatCount(stats.gifts.received)} />
     </div>
   ),
+  PERSONA: ({ wrap, stats }) => {
+    const style = wrap.style;
+    const letter = (
+      <text y="13" textAnchor="middle" className="wr-emblem-letter">
+        {emblemLetter(wrap.person.first_name)}
+      </text>
+    );
+    const mark = (
+      <Emblem hours={stats.hours} months={monthListens(stats)} seed={wrapSeed(wrap)} className="wr-emblem-act">
+        {letter}
+      </Emblem>
+    );
+    if (!style) {
+      // Everyone has the same look: the listener their hours make them stands in for the act.
+      const part = stats.day_part ? DAY_PART_WORDS[stats.day_part] : null;
+      return (
+        <div className="wr-stack wr-centre">
+          {mark}
+          {part ? <p className="wr-song-title">{part.name}</p> : null}
+          {part ? <p className="wr-lede">{part.line}</p> : null}
+        </div>
+      );
+    }
+    return (
+      <ActReveal style={style}>
+        {mark}
+        <div className="wr-act-words">
+          <p className="wr-act-line">{RIDE_WORDS[style.ride].line}</p>
+          <p className="wr-lede">{actReason(style, stats)}</p>
+          <p className="wr-meta wr-act-light">{lightLine(style.pattern)}</p>
+        </div>
+      </ActReveal>
+    );
+  },
   SUMMARY: ({ wrap, stats, ctx }) => (
     <div className="wr-summary">
+      {wrap.style ? (
+        <div className="wr-pass">
+          <Emblem hours={stats.hours} months={monthListens(stats)} seed={wrap.style.seed} className="wr-emblem-pass">
+            <text y="13" textAnchor="middle" className="wr-emblem-letter">
+              {emblemLetter(wrap.person.first_name)}
+            </text>
+          </Emblem>
+          <span className="wr-pass-act">{actName(wrap.style)}</span>
+        </div>
+      ) : null}
       <div className="wr-wells">
         <Stat label="minutes" value={formatCount(stats.minutes)} />
         <Stat label="songs" value={formatCount(stats.songs)} />
-        {stats.day_part ? <Stat label="listener" value={DAY_PART_WORDS[stats.day_part].name} /> : null}
+        {wrap.style ? (
+          <Stat label={stats.acts === 1 ? "act" : "acts"} value={formatCount(stats.acts)} />
+        ) : stats.day_part ? (
+          <Stat label="listener" value={DAY_PART_WORDS[stats.day_part].name} />
+        ) : null}
       </div>
       {stats.top_songs.length ? (
         <ol className="wr-mini-list">
@@ -381,15 +492,18 @@ export function WrapCardView({
   onPlay: (from: number) => void;
 }) {
   const Body = BODIES[card.key];
+  let headline = headlineFor(card.key, card.title, ctx);
+  if (card.key === "INTRO") headline = openingWords(headline, fillIn(wrap.season.tagline, ctx)).headline;
   return (
     <article className="wr-card cr-cut" data-card={card.key} aria-roledescription="Wrap card">
       <span className="wr-sheen" aria-hidden />
+      {card.key === "INTRO" ? <Curtains /> : null}
       <p className="wr-eyebrow">
         <span>{CARD_WORDS[card.key].name}</span>
         <span className="wr-eyebrow-year">{wrap.season.year}</span>
       </p>
       <h2 className="wr-headline">
-        <Words text={headlineFor(card.key, card.title, ctx)} />
+        <Words text={headline} />
       </h2>
       <div className="wr-body">
         <Body wrap={wrap} stats={wrap.stats} ctx={ctx} onPlay={onPlay} />
