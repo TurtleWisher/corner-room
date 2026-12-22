@@ -10,11 +10,15 @@ import { CrWrapCardView } from "@/components/wrap/corner-room-cards";
 import { StoryFrame } from "@/components/wrap/story-frame";
 import { countCrWrap, type CrWrap } from "@/features/wraps/api";
 import { crHeadline } from "@/lib/corner-room-wrap-view";
+import { sceneFor, seedOf } from "@/lib/wrap-style-view";
 
 export function CornerRoomStory({ wrap, closeHref }: { wrap: CrWrap; closeHref: string }) {
   const [note, setNote] = useState<string | null>(null);
   const counted = useRef(false);
   const preview = !!wrap.preview;
+  const seed = seedOf(wrap.id);
+  // A new light for every card, like walking past every ride, bent by everyone's hours.
+  const sceneAt = useCallback((i: number) => sceneFor(i, { look: wrap.look, hours: wrap.stats.hours, seed }), [wrap.look, wrap.stats.hours, seed]);
 
   useEffect(() => {
     if (!preview && !counted.current) {
@@ -43,7 +47,9 @@ export function CornerRoomStory({ wrap, closeHref }: { wrap: CrWrap; closeHref: 
   return (
     <StoryFrame
       name={wrap.name}
-      look={wrap.look}
+      sceneAt={sceneAt}
+      seed={seed}
+      cardKey={(i) => wrap.cards[i]?.key ?? null}
       dither={wrap.dither}
       slideSeconds={wrap.slide_seconds}
       count={wrap.cards.length}

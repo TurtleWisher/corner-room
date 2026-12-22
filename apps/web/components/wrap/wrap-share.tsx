@@ -2,7 +2,7 @@
 
 /* Share the Wrap (owner, 2026-11-28, D-WRAP-01). A story gets the whole Wrap as a video: every card
  * of the person's Wrap, animated, with their top song underneath when they may play it (made on the
- * device by lib/wrap-video.ts). Two still pictures stay for anywhere else. The phone share sheet
+ * device by lib/wrap-video.ts). Three still pictures (their act, top songs, numbers) are for anywhere else. The phone share sheet
  * sends the file to Instagram, Facebook, WhatsApp or any app's story; elsewhere it is saved. The
  * first line is the person's own: "Samiul's 2026 Corner Room Wrap". Only counts of shares reach
  * the server. */
@@ -20,7 +20,8 @@ import { shareRoute } from "@/lib/story-card-view";
 import { SHARE_H, SHARE_W, drawWrapShare, loadShareCovers, type ShareDesign } from "@/lib/wrap-share-draw";
 import { drawWrapVideoFrame, videoPlan, type VideoAssets } from "@/lib/wrap-video-draw";
 import { loadSoundtrack, recordWrapVideo } from "@/lib/wrap-video";
-import { shareFileName, shareTitle, worldFor } from "@/lib/wrap-view";
+import { actName, sceneFor, seedOf } from "@/lib/wrap-style-view";
+import { shareFileName, shareTitle } from "@/lib/wrap-view";
 
 /** The official mark for each world: Ember on red, indigo on the blue night (brand). */
 const LOGO = { ember: "/brand/logo/corner-room-logo-ember.svg", sky: "/brand/logo/corner-room-logo-indigo.svg" } as const;
@@ -56,8 +57,20 @@ export function WrapShare({ wrap, onClose }: { wrap: MyWrap; onClose: () => void
   const plan = useMemo(() => videoPlan(wrap), [wrap]);
   const title = shareTitle(wrap.person.first_name, wrap.season.year, wrap.season.sharing.show_name);
   const host = typeof window === "undefined" ? null : window.location.host;
-  const songIds = useMemo(() => wrap.stats.top_songs.map((s) => s.track_id), [wrap.stats.top_songs]);
-  const pictureWorld = worldFor(wrap.season.look, choice === "numbers" ? 1 : 0);
+  const songIds = useMemo(
+    () => [...new Set([...wrap.stats.top_songs.map((s) => s.track_id), ...(wrap.stats.first_song ? [wrap.stats.first_song.track_id] : [])])],
+    [wrap.stats.top_songs, wrap.stats.first_song],
+  );
+  const pictureScene = useMemo(
+    () =>
+      sceneFor(choice === "numbers" ? 1 : 0, {
+        look: wrap.season.look,
+        hours: wrap.stats.hours ?? [],
+        style: wrap.style,
+        seed: wrap.style?.seed ?? seedOf(wrap.season.id),
+      }),
+    [choice, wrap.season.look, wrap.season.id, wrap.stats.hours, wrap.style],
+  );
 
   useEffect(() => {
     let live = true;
@@ -97,7 +110,7 @@ export function WrapShare({ wrap, onClose }: { wrap: MyWrap; onClose: () => void
     const ctx = el.getContext("2d");
     if (!ctx) return;
     if (choice !== "video") {
-      drawWrapShare(ctx, wrap, choice, pictureWorld, assets, host);
+      drawWrapShare(ctx, wrap, choice, pictureScene, assets, host);
       el.toBlob((blob) => blob && keep(blob, shareFileName(wrap.season.year, choice), choice), "image/png");
       return;
     }
@@ -114,7 +127,7 @@ export function WrapShare({ wrap, onClose }: { wrap: MyWrap; onClose: () => void
     };
     tick();
     return () => window.clearTimeout(timer);
-  }, [assets, choice, wrap, plan, host, pictureWorld, making, keep]);
+  }, [assets, choice, wrap, plan, host, pictureScene, making, keep]);
 
   useEffect(
     () => () => {
@@ -192,7 +205,7 @@ export function WrapShare({ wrap, onClose }: { wrap: MyWrap; onClose: () => void
       className="wr-share-dialog w-[min(46rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)]"
     >
       <div className="wr-share">
-        <div className="wr-share-preview" data-world={choice === "video" ? plan.worlds[0] : pictureWorld}>
+        <div className="wr-share-preview" data-world={choice === "video" ? plan.scenes[0].world : pictureScene.world}>
           <canvas ref={canvas} width={SHARE_W} height={SHARE_H} aria-label={`${title}: ${choice === "video" ? "story video preview" : "share picture"}`} role="img" />
           {!assets ? <span className="wr-share-wait">Drawing your Wrap</span> : null}
           {making !== null ? (
@@ -208,6 +221,7 @@ export function WrapShare({ wrap, onClose }: { wrap: MyWrap; onClose: () => void
             {(
               [
                 ["video", "My whole Wrap (video)", `Every card, animated, with your top song. About ${seconds} seconds, for stories.`],
+                ["act", "My act picture", wrap.style ? `${actName(wrap.style)}, with your own emblem` : "The listener you are, with your own emblem"],
                 ["songs", "Top songs picture", "Your most played, with covers"],
                 ["numbers", "My numbers picture", "Minutes, songs and your song of the year"],
               ] as const

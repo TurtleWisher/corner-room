@@ -22,7 +22,7 @@
   --wr-hot: #b21f24;
   --wr-deep: #140707;
   --wr-shadow: #831515;
-  --wr-glass: rgb(32 10 10 / 0.46);
+  --wr-glass: rgb(30 9 9 / 0.66);
   --wr-glass-hi: rgb(255 238 230 / 0.2);
   --wr-glow: rgb(252 244 117 / 0.55);
   position: fixed;
@@ -48,7 +48,7 @@
   --wr-hot: #4f4789;
   --wr-deep: #120f26;
   --wr-shadow: #2e2860;
-  --wr-glass: rgb(16 13 40 / 0.46);
+  --wr-glass: rgb(15 12 38 / 0.66);
   --wr-glass-hi: rgb(187 237 254 / 0.22);
   --wr-glow: rgb(187 237 254 / 0.55);
 }
@@ -71,7 +71,7 @@
   pointer-events: none;
   background:
     radial-gradient(120% 80% at 50% 50%, transparent 40%, rgb(0 0 0 / 0.55) 100%),
-    linear-gradient(180deg, rgb(0 0 0 / 0.35), transparent 18%, transparent 78%, rgb(0 0 0 / 0.45));
+    linear-gradient(180deg, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0.5) 9%, transparent 20%, transparent 78%, rgb(0 0 0 / 0.45));
 }
 
 /* ---------- the stage: full screen on phones, a 9:16 frame on wider screens ---------- */
@@ -94,7 +94,8 @@
     height: min(56rem, calc(100dvh - 3rem));
     padding: 1.1rem 1.25rem 1.25rem;
     border-radius: 0;
-    background: linear-gradient(160deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.01) 40%, rgb(0 0 0 / 0.18));
+    /* Dark enough behind the name and buttons whatever light passes there. */
+    background: linear-gradient(180deg, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.5) 14%, rgb(0 0 0 / 0.28) 30%, rgb(0 0 0 / 0.28));
     box-shadow:
       0 50px 90px -40px rgb(0 0 0 / 0.85),
       inset 0 1px 0 rgb(255 255 255 / 0.12);
@@ -207,25 +208,32 @@
   display: inline-flex;
   flex: none;
 }
+/* The name over the preview mark, both inside their own space (never under the buttons). */
 .wr-top-title {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
   min-width: 0;
   flex: 1;
+  overflow: hidden;
 }
 .wr-top-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 100%;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--wr-muted);
 }
 .wr-top-actions {
   display: flex;
+  flex: none;
   gap: 0.4rem;
 }
 .wr-badge {
@@ -277,12 +285,20 @@
 }
 
 /* ---------- the card: liquid glass ---------- */
+/* Cards size themselves from this space (cqh, cqw), so they fit any screen without scrolling. The
+ * whole space leans toward the mouse (--lx, --ly from the story frame). */
 .wr-slot {
   position: relative;
   min-height: 0;
   display: grid;
   align-items: center;
-  perspective: 1400px;
+  container: wr-slot / size;
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .wr-slot {
+    transform: perspective(1300px) rotateY(calc(var(--lx, 0) * 5deg)) rotateX(calc(var(--ly, 0) * -4deg));
+    transition: transform 0.35s var(--ease-corner);
+  }
 }
 .wr-card {
   --cut: 18px;
@@ -292,14 +308,16 @@
   --cut-blur: blur(22px) saturate(1.5) brightness(1.05);
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
-  max-height: 100%;
+  gap: min(0.9rem, 2.2cqh);
+  max-height: 100cqh;
   min-height: 0;
-  padding: 1.5rem 1.35rem 1.4rem;
+  padding: min(1.5rem, 4cqh) 1.35rem min(1.4rem, 3.6cqh);
   overflow: hidden;
   box-shadow: 0 36px 60px -34px rgb(0 0 0 / 0.9);
 }
-/* A sheen that follows the pointer across the glass (the liquid catch of light). */
+/* A sheen that follows the pointer across the glass (the liquid catch of light). No blend mode here
+ * or on anything directly in a card, and no preserve-3d on what holds it: either one stops the glass
+ * from frosting the light behind it. */
 .wr-sheen {
   position: absolute;
   inset: 0;
@@ -309,7 +327,6 @@
   background:
     radial-gradient(45% 35% at var(--mx, 30%) var(--my, 10%), rgb(255 255 255 / 0.18), transparent 70%),
     linear-gradient(180deg, rgb(255 255 255 / 0.1), transparent 22%);
-  mix-blend-mode: screen;
 }
 .wr-card > :not(.wr-sheen) {
   position: relative;
@@ -332,7 +349,7 @@
 .wr-headline {
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(2rem, 8.2vw, 2.9rem);
+  font-size: clamp(1.7rem, min(8.2vw, 7.6cqh), 2.9rem);
   line-height: 0.98;
   letter-spacing: 0.005em;
   text-wrap: balance;
@@ -342,7 +359,7 @@
 }
 @media (min-width: 768px) {
   .wr-headline {
-    font-size: clamp(2.2rem, 4.2vh, 3rem);
+    font-size: clamp(1.8rem, min(11.5cqw, 7.6cqh), 3rem);
   }
 }
 .wr-num-inline {
@@ -351,10 +368,16 @@
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
+/* Reaches the card's edges, so lamps and glows end at the glass, not in a hard line inside it; its
+ * top and bottom fade, so anything longer than the card looks like more to come, never cut off. */
 .wr-body {
   min-height: 0;
+  margin: -0.6rem -1.35rem -0.7rem;
+  padding: 0.6rem 1.35rem 0.7rem;
   overflow: auto;
   scrollbar-width: none;
+  -webkit-mask: linear-gradient(180deg, transparent, #000 0.5rem, #000 calc(100% - 0.7rem), transparent);
+  mask: linear-gradient(180deg, transparent, #000 0.5rem, #000 calc(100% - 0.7rem), transparent);
 }
 .wr-body::-webkit-scrollbar {
   display: none;
@@ -362,11 +385,15 @@
 .wr-stack {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: min(0.9rem, 2.2cqh);
+}
+.wr-centre {
+  align-items: center;
+  text-align: center;
 }
 .wr-lede {
-  font-size: 1rem;
-  line-height: 1.45;
+  font-size: clamp(0.875rem, 2.7cqh, 1rem);
+  line-height: 1.4;
   color: var(--wr-muted);
   text-wrap: pretty;
 }
@@ -390,15 +417,20 @@
   line-height: 0.9;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
+  filter: drop-shadow(0 4px 18px var(--wr-glow));
+}
+.wr-big-n > :not(.wr-odo),
+.wr-odo-hold,
+.wr-odo-mark,
+.wr-odo-strip > span {
   background: linear-gradient(180deg, #fff 0%, var(--wr-ink) 45%, var(--wr-accent) 130%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 4px 18px var(--wr-glow));
 }
 @media (min-width: 768px) {
   .wr-big-n {
-    font-size: clamp(3.6rem, 8vh, 5.4rem);
+    font-size: clamp(3rem, min(15cqh, 24cqw), 5.4rem);
   }
 }
 .wr-big-unit {
@@ -413,13 +445,17 @@
   grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
   gap: 0.6rem;
 }
+/* Four sit two by two, never three and one left over. */
+.wr-wells:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .wr-well {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
   min-width: 0;
-  padding: 0.8rem 0.85rem;
+  padding: min(0.8rem, 1.9cqh) 0.85rem;
   background: linear-gradient(145deg, rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.12));
   box-shadow:
     inset 4px 4px 10px rgb(0 0 0 / 0.45),
@@ -490,16 +526,13 @@
 /* The top song as a record half out of its sleeve (owner, 2026-11-29; `Vinyl` in wrap-cards.tsx). */
 .wr-vinyl {
   position: relative;
+  /* Its own group, so its blended lights never reach the card's glass. */
+  isolation: isolate;
   /* Sized from the card, never the window (owner, 2026-11-29: the record ran out of the frame).
    * The record sits from 50% to 146% of the sleeve, so the sleeve takes at most 64% of the card's
    * width and the sleeve and record together stay inside it, with room for the shadow. */
-  width: min(15rem, 64%);
+  width: min(15rem, 64%, 44cqh);
   margin-bottom: 0.6rem;
-}
-@media (min-width: 768px) {
-  .wr-vinyl {
-    width: min(15rem, 30vh, 64%);
-  }
 }
 .wr-vinyl .wr-cover-xl {
   width: 100%;
@@ -762,6 +795,7 @@
   gap: 0.35rem;
   text-align: center;
 }
+/* Two stage lamps crossing on the headliner, and the pool where they meet. */
 .wr-spot {
   position: absolute;
   top: -1.5rem;
@@ -769,9 +803,48 @@
   width: 16rem;
   height: 14rem;
   transform: translateX(-50%);
-  background: radial-gradient(50% 60% at 50% 30%, var(--wr-glow), transparent 70%);
-  opacity: 0.55;
+  background: radial-gradient(50% 60% at 50% 40%, var(--wr-glow), transparent 70%);
+  opacity: 0.6;
   pointer-events: none;
+}
+.wr-spot > span {
+  position: absolute;
+  top: -4rem;
+  left: 50%;
+  width: 7rem;
+  height: 17rem;
+  margin-left: -3.5rem;
+  transform-origin: 50% 0;
+  transform: rotate(24deg);
+  background: linear-gradient(180deg, var(--wr-glow), transparent 92%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+}
+.wr-spot > span:last-child {
+  transform: rotate(-24deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-root[data-running] .wr-spot > span {
+    animation: wr-lamp 5s ease-in-out infinite alternate;
+  }
+  .wr-root[data-running] .wr-spot > span:last-child {
+    animation-name: wr-lamp-back;
+  }
+}
+@keyframes wr-lamp {
+  from {
+    transform: rotate(40deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+@keyframes wr-lamp-back {
+  from {
+    transform: rotate(-40deg);
+  }
+  to {
+    transform: rotate(-8deg);
+  }
 }
 .wr-act-pic {
   position: relative;
@@ -789,7 +862,7 @@
   object-fit: cover;
 }
 .wr-act-pic-xl {
-  width: min(44vw, 9.5rem);
+  width: min(44vw, 9.5rem, 30cqh);
   box-shadow:
     0 0 0 3px var(--wr-accent),
     0 0 40px var(--wr-glow);
@@ -866,116 +939,26 @@
   }
 }
 
-/* ---------- the listening clock ---------- */
-.wr-clock {
-  width: min(70vw, 16rem);
-  align-self: center;
-  overflow: visible;
-}
-@media (min-width: 768px) {
-  .wr-clock {
-    width: min(16rem, 32vh);
-  }
-}
-.wr-clock-face {
-  fill: rgb(0 0 0 / 0.28);
-  stroke: rgb(255 255 255 / 0.18);
-  stroke-width: 1;
-}
-.wr-clock-bar {
-  stroke: color-mix(in srgb, var(--wr-ink) 55%, transparent);
-  stroke-width: 6;
-  stroke-linecap: round;
-}
-.wr-clock-peak {
-  stroke: var(--wr-accent);
-  filter: drop-shadow(0 0 6px var(--wr-glow));
-}
+/* ---------- the clock's words, inside the emblem ---------- */
 .wr-clock-time {
   fill: var(--wr-ink);
   font-family: var(--font-ui);
   font-weight: 800;
-  font-size: 22px;
+  font-size: 17px;
 }
 .wr-clock-sub {
   fill: var(--wr-muted);
   font-family: var(--font-ui);
   font-weight: 600;
-  font-size: 12px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .wr-clock-bar {
-    animation: wr-pop 0.5s var(--ease-corner) both;
-    animation-delay: calc(var(--i) * 30ms);
-  }
-}
-
-/* ---------- months: a light show of columns ---------- */
-.wr-lights {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  height: min(13rem, 28vh);
-  padding: 0.6rem;
-  background: rgb(0 0 0 / 0.22);
-  box-shadow: inset 3px 3px 10px rgb(0 0 0 / 0.45);
-}
-.wr-light-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  flex: 1;
-  height: 100%;
-}
-.wr-light-bar {
-  width: 100%;
-  height: calc(max(var(--h), 0.03) * (100% - 1.2rem));
-  background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--wr-ink) 70%, transparent) 0 5px, transparent 5px 8px);
-  transform-origin: bottom;
-}
-.wr-light-col[data-best] .wr-light-bar {
-  background: repeating-linear-gradient(0deg, var(--wr-accent) 0 5px, transparent 5px 8px);
-  filter: drop-shadow(0 0 8px var(--wr-glow));
-}
-.wr-light-label {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  color: var(--wr-muted);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .wr-light-bar {
-    animation: wr-rise 0.7s var(--ease-corner) both;
-    animation-delay: calc(var(--i) * 45ms);
-  }
-}
-
-/* ---------- streak bulbs ---------- */
-.wr-bulbs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.wr-bulb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff, var(--wr-accent) 55%, var(--wr-hot));
-  box-shadow: 0 0 10px var(--wr-glow);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .wr-bulb {
-    animation: wr-pop 0.4s var(--ease-corner) both;
-    animation-delay: calc(var(--i) * 50ms);
-  }
+  font-size: 9px;
 }
 
 /* ---------- intro ticket, summary ---------- */
 .wr-intro {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: min(1rem, 2.4cqh);
 }
 .wr-ticket {
   align-self: flex-start;
@@ -1001,7 +984,7 @@
 }
 .wr-tagline {
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 6vw, 2rem);
+  font-size: clamp(1.25rem, min(6vw, 5cqh), 2rem);
   line-height: 1.05;
   color: var(--wr-accent);
 }
@@ -1024,6 +1007,31 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.6rem;
+}
+.wr-cta .wr-pill {
+  flex: 1 1 auto;
+  padding-inline: 0.8rem;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  .wr-cta {
+    flex-wrap: nowrap;
+  }
+  .wr-cta .wr-pill {
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    font-size: 0.8125rem;
+  }
+  .wr-cta .wr-share-note {
+    align-self: center;
+  }
+}
+/* The last card has the most to hold: its year stays on the line. */
+[data-card="SUMMARY"] .wr-year {
+  display: inline-block;
+  margin: 0;
+  font-size: 1.08em;
 }
 
 /* ---------- side steps (wide screens) ---------- */
@@ -1061,10 +1069,29 @@
   }
 }
 
-/* ---------- card arrival: a ride car swinging in ---------- */
+/* ---------- card arrival: each card rides in its own way ---------- */
+/* Only transforms, never opacity: a card that animates opacity can't frost the light behind it, and
+ * the words would sit on the bare dots. */
 @media (prefers-reduced-motion: no-preference) {
   .wr-slot > .wr-card {
-    animation: wr-arrive 0.75s cubic-bezier(0.2, 0.9, 0.2, 1.05) both;
+    animation: wr-in-rise 0.85s cubic-bezier(0.2, 0.9, 0.25, 1.04) backwards;
+  }
+  .wr-root[data-enter="SWING"] .wr-slot > .wr-card {
+    transform-origin: 50% -60%;
+    animation-name: wr-in-swing;
+    animation-duration: 1.15s;
+    animation-timing-function: ease-out;
+  }
+  .wr-root[data-enter="SLIDE"] .wr-slot > .wr-card {
+    animation-name: wr-in-slide;
+  }
+  .wr-root[data-enter="SPIN"] .wr-slot > .wr-card {
+    animation-name: wr-in-spin;
+  }
+  .wr-root[data-enter="DROP"] .wr-slot > .wr-card {
+    animation-name: wr-in-drop;
+    animation-duration: 0.95s;
+    animation-timing-function: ease-in;
   }
   .wr-slot > .wr-card .wr-body > * > *,
   .wr-slot > .wr-card .wr-stubs > li,
@@ -1072,14 +1099,50 @@
     animation: wr-rise-in 0.6s var(--ease-corner) both;
     animation-delay: calc(0.25s + var(--i, 0) * 70ms);
   }
-  .wr-big-n {
-    animation: wr-pop 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) 0.25s both;
+}
+@keyframes wr-in-rise {
+  from {
+    transform: translateY(115vh) rotate(3deg);
   }
 }
-@keyframes wr-arrive {
+@keyframes wr-in-swing {
+  0% {
+    transform: rotate(-58deg);
+  }
+  45% {
+    transform: rotate(7deg);
+  }
+  68% {
+    transform: rotate(-3deg);
+  }
+  86% {
+    transform: rotate(1deg);
+  }
+}
+@keyframes wr-in-slide {
   from {
-    opacity: 0;
-    transform: translateY(28px) rotateX(14deg) scale(0.96);
+    transform: translateX(115vw) rotateY(-38deg);
+  }
+}
+@keyframes wr-in-spin {
+  from {
+    transform: scale(0.02) rotate(-200deg);
+  }
+}
+@keyframes wr-in-drop {
+  0% {
+    transform: translateY(-115vh);
+  }
+  58% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  74% {
+    transform: translateY(-22px) rotate(0.6deg);
+    animation-timing-function: ease-in;
+  }
+  88% {
+    transform: none;
   }
 }
 @keyframes wr-rise-in {
@@ -1271,6 +1334,799 @@
   color: var(--cr-fg-muted);
 }
 
+/* ---------- showpieces (owner, 2026-12-19, D-WRAP-03; components/wrap/wrap-pieces.tsx) ---------- */
+
+/* Sparks: pieces of the dithered light coming loose, over everything, once. */
+.wr-sparks {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+/* Curtains over the opening card. */
+.wr-card > .wr-curtains {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut));
+}
+.wr-curtains > span:not(.wr-pelmet) {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 52%;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0.5), transparent 22%, transparent 80%, rgb(0 0 0 / 0.45)),
+    repeating-linear-gradient(90deg, var(--wr-shadow) 0 4%, var(--wr-hot) 9% 11%, var(--wr-shadow) 17%, color-mix(in srgb, var(--wr-shadow) 60%, black) 20%);
+  box-shadow: 0 0 30px rgb(0 0 0 / 0.6);
+}
+.wr-curtains > span:nth-child(1) {
+  left: 0;
+  transform-origin: 0 0;
+  transform: scaleX(0.07);
+}
+.wr-curtains > span:nth-child(2) {
+  right: 0;
+  transform-origin: 100% 0;
+  transform: scaleX(0.07);
+}
+.wr-pelmet {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 14px;
+  background: radial-gradient(circle at 50% 0, var(--wr-hot) 0 11px, transparent 12px) 0 0 / 26px 14px repeat-x;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.5));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-curtains > span:nth-child(1) {
+    animation: wr-drape-left 1.5s cubic-bezier(0.6, 0, 0.2, 1) 0.75s backwards;
+  }
+  .wr-curtains > span:nth-child(2) {
+    animation: wr-drape-right 1.5s cubic-bezier(0.6, 0, 0.2, 1) 0.75s backwards;
+  }
+}
+@keyframes wr-drape-left {
+  from {
+    transform: scaleX(1);
+  }
+  45% {
+    transform: scaleX(0.45) skewX(6deg);
+  }
+}
+@keyframes wr-drape-right {
+  from {
+    transform: scaleX(1);
+  }
+  45% {
+    transform: scaleX(0.45) skewX(-6deg);
+  }
+}
+
+/* The emblem: hours as petals, months as beads. */
+.wr-emblem {
+  display: block;
+  overflow: visible;
+}
+.wr-emblem-rim {
+  fill: rgb(0 0 0 / 0.22);
+  stroke: rgb(255 255 255 / 0.16);
+  stroke-dasharray: 1 5;
+}
+.wr-emblem-petals path {
+  fill: color-mix(in srgb, var(--wr-accent) calc(22% + var(--p, 0) * 58%), var(--wr-hot));
+  stroke: rgb(255 255 255 / 0.28);
+  stroke-width: 0.6;
+}
+.wr-emblem-petals path[data-peak] {
+  fill: var(--wr-accent);
+  filter: drop-shadow(0 0 5px var(--wr-glow));
+}
+.wr-emblem-beads circle {
+  fill: rgb(255 255 255 / 0.25);
+}
+.wr-emblem-beads circle[data-on] {
+  fill: var(--wr-ink);
+}
+.wr-emblem-heart {
+  fill: var(--wr-deep);
+  stroke: var(--wr-accent);
+  stroke-width: 1.4;
+}
+.wr-emblem-letter {
+  fill: var(--wr-ink);
+  font-family: var(--font-ui), var(--font-anek);
+  font-weight: 800;
+  font-size: 38px;
+}
+.wr-emblem-clock {
+  width: min(17rem, 74cqw, 50cqh);
+}
+.wr-emblem-act {
+  width: min(16rem, 72cqw, 43cqh);
+  margin-inline: auto;
+}
+.wr-emblem-pass {
+  flex: none;
+  width: min(4.5rem, 13cqh);
+}
+.wr-emblem-back {
+  align-self: center;
+  width: min(15rem, 70cqw, 38cqh);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-emblem-petals path {
+    animation: wr-bloom 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+    animation-delay: calc(0.5s + var(--i) * 32ms);
+  }
+  .wr-root[data-running] .wr-emblem-beads {
+    animation: wr-spin 60s linear infinite;
+  }
+  .wr-emblem-back .wr-emblem-petals {
+    animation: wr-spin 80s linear infinite;
+  }
+}
+@keyframes wr-bloom {
+  from {
+    transform: scale(0.2) rotate(-30deg);
+  }
+}
+
+/* Digits rolling into place. Each slot is as wide as its own landed digit. */
+.wr-odo-row {
+  display: inline-flex;
+}
+.wr-odo-slot {
+  position: relative;
+  display: inline-block;
+  height: 1em;
+  line-height: 1;
+  overflow: hidden;
+}
+.wr-odo-hold {
+  display: block;
+  line-height: 1;
+}
+.wr-odo-mark {
+  line-height: 1;
+}
+.wr-odo-strip {
+  position: absolute;
+  inset: 0 0 auto;
+  display: none;
+}
+.wr-odo-strip > span {
+  display: block;
+  height: 1em;
+  line-height: 1;
+  text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-odo-hold {
+    visibility: hidden;
+  }
+  .wr-odo-strip {
+    display: block;
+    transform: translateY(calc(var(--to) * -1em));
+    animation: wr-roll calc(1.1s + var(--i) * 0.16s) cubic-bezier(0.15, 0.8, 0.2, 1) 0.45s backwards;
+  }
+}
+@keyframes wr-roll {
+  from {
+    transform: none;
+  }
+}
+
+/* The first song: a kept ticket. */
+.wr-first {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.wr-first-ticket {
+  display: grid;
+  grid-template-columns: min(11rem, 52%, 40cqh) minmax(0, 1fr);
+  margin-bottom: 0.5rem;
+  color: #140707;
+  background: linear-gradient(100deg, rgb(255 255 255 / 0.4), transparent 30%), var(--wr-accent);
+  -webkit-mask: radial-gradient(circle 9px at min(11rem, 52%, 40cqh) 0, transparent 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 9px at min(11rem, 52%, 40cqh) 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle 9px at min(11rem, 52%, 40cqh) 0, transparent 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 9px at min(11rem, 52%, 40cqh) 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+  transform: rotate(-2deg);
+}
+.wr-first-cover {
+  display: block;
+  aspect-ratio: 1;
+  margin: 0.5rem;
+  overflow: hidden;
+}
+.wr-first-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wr-first-stub {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.75rem 0.85rem;
+  border-left: 2px dashed rgb(20 7 7 / 0.45);
+}
+.wr-first-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.wr-first-day {
+  font-size: clamp(1.1rem, 6.5cqw, 1.6rem);
+  font-weight: 800;
+  line-height: 1.02;
+  font-stretch: 85%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-first-ticket {
+    animation: wr-stamp 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 0.6s backwards;
+  }
+}
+@keyframes wr-stamp {
+  from {
+    transform: rotate(9deg) scale(1.35);
+  }
+}
+
+/* The podium. */
+.wr-chart {
+  display: flex;
+  flex-direction: column;
+  gap: min(0.8rem, 2cqh);
+}
+.wr-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.4rem;
+}
+.wr-podium[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wr-podium-btn {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+  text-align: center;
+}
+.wr-podium-btn:focus-visible {
+  outline: 2px solid var(--wr-accent);
+  outline-offset: 3px;
+}
+.wr-podium-cover {
+  display: block;
+  width: min(100%, 17cqh);
+  margin: 0 auto -1px;
+  transition: transform 0.25s var(--ease-corner);
+}
+.wr-podium > [data-rank="1"] .wr-podium-cover {
+  width: min(100%, 21cqh);
+}
+.wr-podium-btn:hover .wr-podium-cover {
+  transform: translateY(-5px);
+}
+.wr-podium-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 10cqh;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.3), transparent 5px),
+    linear-gradient(180deg, var(--wr-hot), color-mix(in srgb, var(--wr-shadow) 55%, black));
+  box-shadow: inset 6px 0 10px -6px rgb(255 255 255 / 0.3), inset -6px 0 10px -6px rgb(0 0 0 / 0.6);
+}
+.wr-podium > [data-rank="1"] .wr-podium-step {
+  height: 16cqh;
+}
+.wr-podium > [data-rank="3"] .wr-podium-step {
+  height: 7.5cqh;
+}
+.wr-podium-rank {
+  font-size: clamp(1.1rem, 5.4cqh, 2.2rem);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--wr-accent);
+}
+.wr-root[data-world="sky"] .wr-podium-rank {
+  color: var(--wr-ink);
+}
+.wr-podium > [data-rank="1"] .wr-podium-rank {
+  font-size: clamp(1.5rem, 8cqh, 3rem);
+}
+.wr-podium-n {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--wr-ink);
+  font-variant-numeric: tabular-nums;
+}
+.wr-podium-title,
+.wr-podium-act {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wr-podium-title {
+  margin-top: 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.wr-podium-act {
+  font-size: 0.75rem;
+  color: var(--wr-muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-podium-step {
+    transform-origin: bottom;
+    animation: wr-rise 0.6s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+    animation-delay: calc(0.5s + var(--i) * 0.28s);
+  }
+  .wr-podium-cover {
+    animation: wr-hop 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+    animation-delay: calc(0.7s + var(--i) * 0.28s);
+  }
+}
+@keyframes wr-hop {
+  from {
+    opacity: 0;
+    transform: translateY(-50px) rotate(-8deg);
+  }
+}
+@container wr-slot (max-height: 39rem) {
+  .wr-act-light {
+    display: none;
+  }
+}
+/* Short screens keep the winners and the next two. */
+@container wr-slot (max-height: 33rem) {
+  .wr-chart .wr-stub:nth-child(n + 3),
+  .wr-posters > li:nth-child(n + 4),
+  .wr-mini-list > li:nth-child(n + 4) {
+    display: none;
+  }
+  .wr-posters .wr-cover-sm {
+    width: 2.4rem;
+  }
+  .wr-posters > li {
+    padding-block: 0.35rem;
+  }
+}
+
+/* The week: 168 bulbs. */
+.wr-week {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0.7rem 0.6rem;
+  background: rgb(0 0 0 / 0.34);
+  box-shadow: inset 3px 3px 10px rgb(0 0 0 / 0.5);
+}
+.wr-week-row {
+  display: grid;
+  grid-template-columns: 1.1rem repeat(24, minmax(0, 1fr));
+  align-items: center;
+  gap: 2px;
+}
+.wr-week-day,
+.wr-week-hours {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--wr-muted);
+}
+.wr-week-hours > span:not(:first-child) {
+  grid-column: span 6;
+}
+.wr-week-bulb {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.09);
+}
+.wr-week-bulb[data-level="1"] {
+  background: color-mix(in srgb, var(--wr-hot) 80%, var(--wr-accent));
+}
+.wr-week-bulb[data-level="2"] {
+  background: color-mix(in srgb, var(--wr-hot) 45%, var(--wr-accent));
+}
+.wr-week-bulb[data-level="3"] {
+  background: var(--wr-accent);
+}
+.wr-week-bulb[data-level="4"] {
+  background: radial-gradient(circle at 38% 32%, #fff, var(--wr-accent) 60%);
+  box-shadow: 0 0 7px var(--wr-glow);
+}
+.wr-week-bulb[data-peak] {
+  outline: 2px solid var(--wr-ink);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-week-bulb:not([data-level="0"]) {
+    animation: wr-pop 0.35s var(--ease-corner) backwards;
+    animation-delay: calc(0.4s + var(--i) * 34ms);
+  }
+}
+
+/* The roller coaster of months. */
+.wr-coaster {
+  position: relative;
+}
+.wr-coaster svg {
+  display: block;
+  width: 100%;
+  max-height: 46cqh;
+  overflow: visible;
+}
+.wr-coaster-legs line {
+  stroke: rgb(255 255 255 / 0.16);
+  stroke-width: 1.5;
+}
+.wr-coaster-bed,
+.wr-coaster-rail {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.wr-coaster-bed {
+  stroke: rgb(0 0 0 / 0.5);
+  stroke-width: 8;
+}
+.wr-coaster-rail {
+  stroke: var(--wr-accent);
+  stroke-width: 3;
+  stroke-dasharray: 1;
+}
+.wr-coaster-stop circle {
+  fill: var(--wr-ink);
+}
+.wr-coaster-stop[data-best] circle {
+  fill: var(--wr-accent);
+  filter: drop-shadow(0 0 5px var(--wr-glow));
+}
+.wr-coaster-stop text {
+  fill: var(--wr-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+}
+.wr-coaster-stop[data-best] text {
+  fill: var(--wr-accent);
+}
+.wr-coaster-car > path {
+  fill: var(--wr-hot);
+  stroke: var(--wr-ink);
+  stroke-width: 1.4;
+}
+.wr-root[data-world="sky"] .wr-coaster-car > path {
+  fill: var(--wr-accent);
+}
+.wr-coaster-car > circle {
+  fill: var(--wr-ink);
+}
+.wr-coaster-prize {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 3rem;
+  /* Hung under the peak, clear of the track. */
+  transform: translate(-50%, 1.1rem) rotate(-5deg);
+  box-shadow: 0 10px 18px -6px rgb(0 0 0 / 0.8);
+}
+.wr-coaster-cover {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid var(--wr-ink);
+}
+.wr-coaster-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-coaster-rail {
+    animation: wr-lay-track 1.2s ease-out 0.4s backwards;
+  }
+  .wr-coaster-car {
+    animation: wr-ride 3s cubic-bezier(0.5, 0.1, 0.3, 1) 1.1s backwards;
+  }
+  .wr-coaster-prize {
+    animation: wr-pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) 3.9s backwards;
+  }
+}
+@keyframes wr-lay-track {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes wr-ride {
+  from {
+    offset-distance: 0%;
+  }
+}
+
+/* String lights: one bulb a day. */
+.wr-festoon {
+  width: 100%;
+  max-height: 40cqh;
+  overflow: visible;
+}
+.wr-festoon-wire {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.4);
+  stroke-width: 1.5;
+}
+.wr-festoon-bulb rect {
+  fill: #2a1a1a;
+}
+.wr-festoon-bulb circle {
+  fill: var(--wr-accent);
+  filter: drop-shadow(0 0 7px var(--wr-glow));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-festoon-bulb circle {
+    animation: wr-switch-on 0.5s steps(1, end) backwards;
+    animation-delay: calc(0.6s + var(--i) * 75ms);
+  }
+}
+@keyframes wr-switch-on {
+  0% {
+    fill: rgb(255 255 255 / 0.14);
+    filter: none;
+  }
+  35% {
+    fill: var(--wr-accent);
+  }
+  55% {
+    fill: rgb(255 255 255 / 0.14);
+  }
+}
+
+/* Balloons for acts heard for the first time. */
+.wr-balloons {
+  display: flex;
+  justify-content: center;
+  gap: 1.2rem;
+  padding: 0.4rem 0 1.8rem;
+}
+.wr-balloon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(4.6rem, 14cqh);
+  aspect-ratio: 5 / 6;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #140707;
+  border-radius: 50% 50% 50% 50% / 46% 46% 54% 54%;
+  background: radial-gradient(circle at 34% 26%, rgb(255 255 255 / 0.85), transparent 24%), var(--wr-accent);
+  box-shadow: inset -8px -10px 18px rgb(0 0 0 / 0.28);
+}
+.wr-balloon::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 1.5px;
+  height: 1.7rem;
+  background: rgb(255 255 255 / 0.5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-balloon {
+    animation: wr-float-up 1.5s cubic-bezier(0.2, 0.8, 0.3, 1.1) backwards;
+    animation-delay: calc(0.5s + var(--i) * 0.22s);
+  }
+}
+@keyframes wr-float-up {
+  from {
+    opacity: 0;
+    transform: translateY(40cqh) rotate(12deg);
+  }
+}
+
+/* Records in a crate. */
+.wr-crate {
+  position: relative;
+  width: min(15rem, 82%);
+  height: min(8.5rem, 25cqh);
+  margin: 0 auto;
+}
+.wr-crate-sleeve {
+  position: absolute;
+  bottom: 12%;
+  left: 50%;
+  width: min(6.4rem, 19cqh);
+  aspect-ratio: 1;
+  margin-left: calc(min(6.4rem, 19cqh) / -2);
+  overflow: hidden;
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.3), transparent 45%), color-mix(in srgb, var(--wr-hot) calc(100% - var(--i) * 9%), var(--wr-accent));
+  border: 1px solid rgb(255 255 255 / 0.3);
+  box-shadow: -4px 4px 10px rgb(0 0 0 / 0.4);
+  transform-origin: 50% 100%;
+  transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * 1.05rem)) rotate(calc((var(--i) - (var(--n) - 1) / 2) * 3.2deg));
+}
+.wr-crate-cover,
+.wr-crate-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wr-crate-box {
+  position: absolute;
+  inset: auto 4% 0;
+  height: 34%;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.16), transparent 4px),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--wr-shadow) 70%, black) 0 46%, rgb(0 0 0 / 0.85) 46% 52%);
+  box-shadow: 0 14px 22px -10px rgb(0 0 0 / 0.8);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-crate-sleeve {
+    animation: wr-file-in 0.55s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+    animation-delay: calc(0.5s + var(--i) * 90ms);
+  }
+}
+@keyframes wr-file-in {
+  from {
+    opacity: 0;
+    transform: translateY(-5rem) rotate(0deg);
+  }
+}
+
+/* A day torn from a calendar. */
+.wr-calendar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(9.5rem, 46%);
+  overflow: hidden;
+  color: #140707;
+  background: linear-gradient(170deg, #fff, #f6ece6 60%, #e2c8bf);
+  box-shadow: 0 18px 26px -14px rgb(0 0 0 / 0.8);
+  transform: rotate(-3deg);
+}
+.wr-calendar-month {
+  align-self: stretch;
+  padding: 0.3rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: #f6ece6;
+  background: var(--wr-hot);
+}
+.wr-calendar-day {
+  font-size: min(4.2rem, 14cqh);
+  font-weight: 800;
+  line-height: 1.02;
+  font-variant-numeric: tabular-nums;
+}
+.wr-calendar-week {
+  padding-bottom: 0.45rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-calendar {
+    transform-origin: 50% 0;
+    animation: wr-flip-page 0.8s cubic-bezier(0.2, 1.2, 0.4, 1) 0.6s backwards;
+  }
+}
+@keyframes wr-flip-page {
+  from {
+    transform: perspective(600px) rotateX(95deg);
+  }
+}
+
+/* A crowd holding lights. */
+.wr-people {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: 4px;
+}
+.wr-people > span {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+}
+.wr-people > span[data-on] {
+  background: var(--wr-accent);
+  box-shadow: 0 0 6px var(--wr-glow);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-people > span[data-on] {
+    animation: wr-pop 0.4s var(--ease-corner) backwards;
+    animation-delay: calc(0.6s + var(--i) * 45ms);
+  }
+}
+
+/* The act: a name that flicks past others before it lands. */
+.wr-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: min(0.9rem, 2.2cqh);
+  text-align: center;
+}
+.wr-act-name {
+  min-height: 2em;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, min(11cqw, 8cqh), 2.9rem);
+  line-height: 1;
+  color: var(--wr-muted);
+  text-wrap: balance;
+}
+.wr-act-name[data-landed] {
+  color: var(--wr-accent);
+  text-shadow: 3px 3px 0 var(--wr-hot);
+}
+.wr-act > .wr-emblem,
+.wr-act-words {
+  transition:
+    opacity 0.5s var(--ease-corner),
+    transform 0.8s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.wr-act:not([data-landed]) > .wr-emblem {
+  opacity: 0.35;
+  transform: scale(0.82) rotate(-30deg);
+}
+.wr-act:not([data-landed]) .wr-act-words {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.wr-act-words {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.wr-act-line {
+  font-size: clamp(1rem, 3.2cqh, 1.2rem);
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-act:not([data-landed]) .wr-act-name > [aria-hidden] {
+    animation: wr-reel 0.12s linear;
+  }
+  .wr-act-name[data-landed] > [aria-hidden] {
+    animation: wr-stamp 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+}
+@keyframes wr-reel {
+  from {
+    transform: translateY(0.5em);
+  }
+}
+
+/* The pass on the last card. */
+.wr-pass {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.wr-pass-act {
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 4.4cqh, 1.6rem);
+  line-height: 1;
+  color: var(--wr-accent);
+  text-wrap: balance;
+}
+
 /* Reduced transparency: solid glass. */
 @media (prefers-reduced-transparency: reduce) {
   .wr-card {
@@ -1305,10 +2161,10 @@
   box-shadow: none;
 }
 .wr-embed .wr-headline {
-  font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+  font-size: clamp(1.5rem, 11cqw, 2.2rem);
 }
 .wr-embed .wr-big-n {
-  font-size: clamp(2.8rem, 4.5vw, 4rem);
+  font-size: clamp(2.4rem, 20cqw, 4rem);
 }
 .wre-sample {
   justify-self: start;

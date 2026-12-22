@@ -26,25 +26,28 @@ export function hexToRgb(hex: string): [number, number, number] {
 }
 
 export const LOOK_WORDS: Record<WrapLook, { name: string; line: string }> = {
-  MARQUEE: { name: "Marquee", line: "Every card in the red room, lit like a fairground sign." },
-  CAROUSEL: { name: "Carousel", line: "Every card in the blue night, like a carousel after dark." },
+  MARQUEE: { name: "Marquee", line: "Every card in the red room, with a different light each time." },
+  CAROUSEL: { name: "Carousel", line: "Every card in the blue night, with a different light each time." },
   FAIRGROUND: { name: "Fairground", line: "Red and blue take turns, one card each." },
 };
 
 export const CARD_WORDS: Record<WrapCardKey, { name: string; headline: string; about: string }> = {
   INTRO: { name: "Opening", headline: "{first_name}, step right up", about: "The Wrap's name, tagline and opening words." },
   MINUTES: { name: "Minutes", headline: "You played {minutes} minutes of music", about: "Minutes heard, listens, songs and acts." },
+  FIRST_SONG: { name: "First song", headline: "Where it all began", about: "The first song they played in this time, and the day." },
   TOP_SONG: { name: "Top song", headline: "Your song of the year", about: "The song they heard most, ready to play." },
   TOP_SONGS: { name: "Top songs", headline: "Your top songs", about: "Their most played songs, ranked." },
   TOP_ACTS: { name: "Top acts", headline: "The acts on your stage", about: "The artists and bands they heard most." },
   FAN_RANK: { name: "Fan rank", headline: "You're a top fan of {top_act}", about: "Their place among an act's listeners, as a share." },
   CLOCK: { name: "Listening clock", headline: "Your hour on the clock", about: "The hours they listen most and the listener that makes them." },
-  MONTHS: { name: "Months", headline: "Your year, month by month", about: "Listens per month and the biggest one." },
+  WEEK: { name: "Your week", headline: "Your week in lights", about: "Every hour of their week as a bulb, and the fullest one." },
+  MONTHS: { name: "Months", headline: "Your year, month by month", about: "Listens per month as a roller coaster, with the biggest month's song." },
   STREAK: { name: "Streak", headline: "Days in a row", about: "Their longest run of days and busiest day." },
   DISCOVERY: { name: "Discoveries", headline: "New to your ears", about: "Songs and acts they heard for the first time." },
   COLLECTION: { name: "Collection", headline: "Yours to keep", about: "Songs and releases they bought, and pre-orders." },
   EVENTS: { name: "Events", headline: "Nights out", about: "Events they had tickets for, and went to." },
   GIFTS: { name: "Gifts", headline: "Music you passed on", about: "Gifts given and received." },
+  PERSONA: { name: "Your act", headline: "Now on stage", about: "The carnival act their listening makes them, with an emblem of their own hours." },
   SUMMARY: { name: "Your Wrap", headline: "{first_name}'s {year} Wrap", about: "Everything on one card, ready to share." },
 };
 

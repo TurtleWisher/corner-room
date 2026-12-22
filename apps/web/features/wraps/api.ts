@@ -10,21 +10,31 @@ export type WrapDitherStyle = "BAYER" | "GRAIN";
 export type WrapCardKey =
   | "INTRO"
   | "MINUTES"
+  | "FIRST_SONG"
   | "TOP_SONG"
   | "TOP_SONGS"
   | "TOP_ACTS"
   | "FAN_RANK"
   | "CLOCK"
+  | "WEEK"
   | "MONTHS"
   | "STREAK"
   | "DISCOVERY"
   | "COLLECTION"
   | "EVENTS"
   | "GIFTS"
+  | "PERSONA"
   | "SUMMARY";
 export type WrapStatus = "DRAFT" | "LIVE" | "ENDED";
 export type WrapFanState = "OPEN" | "SOON" | "CLOSED";
 export type WrapDayPart = "EARLY_BIRD" | "DAYTIME" | "SUNDOWN" | "NIGHT_OWL";
+
+/* A listener's own look (owner, 2026-12-19, D-WRAP-03), worked out by the server from what they did. */
+export type WrapRide = "CAROUSEL" | "FRONT_ROW" | "WANDERER" | "EVERLIGHT" | "KEEPER" | "GIVER" | "CROWD" | "SHOW";
+export type WrapTime = "FIRST_LIGHT" | "MATINEE" | "GOLDEN_HOUR" | "MIDNIGHT";
+export type WrapPalette = "LAMP" | "CREAM" | "GLOW" | "SKY" | "ICE" | "VIOLET";
+export type WrapPattern = "RAYS" | "SPIRAL" | "BEAMS" | "TRAILS" | "LANTERNS" | "RINGS" | "BURSTS" | "WAVES";
+export type WrapStyle = { ride: WrapRide; time: WrapTime; world: "ember" | "sky"; palette: WrapPalette; pattern: WrapPattern; seed: number };
 
 export type WrapDither = { style: WrapDitherStyle; cell: number; motion: WrapMotion };
 export type WrapSharing = { on: boolean; show_name: boolean; show_link: boolean };
@@ -42,6 +52,8 @@ export type WrapSeasonView = {
   intro: string | null;
   outro: string | null;
   look: WrapLook;
+  /** Each listener gets their own colours, light and emblem; off: everyone gets `look`. */
+  personal?: boolean;
   dither: WrapDither;
   slide_seconds: number;
   sharing: WrapSharing;
@@ -66,6 +78,12 @@ export type WrapStats = {
   peak_hour: number | null;
   day_part: WrapDayPart | null;
   months: { month: string; listens: number }[];
+  /** Each month's most played song. */
+  month_songs?: { month: string; track_id: string; listens: number; title: string | null; act: string | null }[];
+  /** Listens by weekday (Monday first) and Dhaka hour. */
+  week?: number[][];
+  week_peak?: { weekday: number; hour: number; listens: number } | null;
+  days_listened?: number;
   streak: { days: number; from: string; to: string } | null;
   busiest_day: { day: string; listens: number } | null;
   first_song: { track_id: string; day: string; title: string | null; act: string | null } | null;
@@ -88,6 +106,8 @@ export type MyWrap = {
   enough: boolean;
   min_listens: number;
   cards: WrapCard[];
+  /** Their own act and look; null when staff give everyone the same look. */
+  style?: WrapStyle | null;
   stats: WrapStats;
 };
 
@@ -121,6 +141,7 @@ export type WrapSettings = {
   intro: string | null;
   outro: string | null;
   look: WrapLook;
+  personal: boolean;
   dither: WrapDither;
   slide_seconds: number;
   cards: WrapCardSetting[];

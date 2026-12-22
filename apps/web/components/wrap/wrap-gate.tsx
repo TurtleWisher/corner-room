@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 import { Logo } from "@/components/brand/logo";
 import { Words } from "@/components/wrap/wrap-cards";
 import { createWrapDither } from "@/components/wrap/wrap-dither";
+import { sceneFor } from "@/lib/wrap-style-view";
 
 export function WrapGate({
   title,
@@ -26,7 +27,7 @@ export function WrapGate({
   useEffect(() => {
     if (!canvas.current) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const scene = createWrapDither(canvas.current, world, { cell: 4, style: "BAYER", speed: still ? 0 : 0.35 });
+    const scene = createWrapDither(canvas.current, sceneFor(0, { look: world === "sky" ? "CAROUSEL" : "MARQUEE", hours: [], seed: 8 }), { cell: 4, style: "BAYER", speed: still ? 0 : 0.35 });
     return () => scene?.destroy();
   }, [world]);
   return (

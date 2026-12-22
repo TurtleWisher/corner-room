@@ -45,19 +45,28 @@ TRANSITIONS: dict[str, tuple[str, ...]] = {
 CARD_KEYS = (
     "INTRO",
     "MINUTES",
+    "FIRST_SONG",
     "TOP_SONG",
     "TOP_SONGS",
     "TOP_ACTS",
     "FAN_RANK",
     "CLOCK",
+    "WEEK",
     "MONTHS",
     "STREAK",
     "DISCOVERY",
     "COLLECTION",
     "EVENTS",
     "GIFTS",
+    "PERSONA",
     "SUMMARY",
 )
+# Cards added on 2026-12-19 (owner, D-WRAP-03). A Wrap saved before then, with every older card,
+# gets them in their usual places and switched on; staff can switch them off or move them.
+CARDS_2026_12 = ("FIRST_SONG", "WEEK", "PERSONA")
+# The version of the numbers below. A kept Wrap from an older one is made again once, on its next
+# opening, so it has everything the cards need.
+STATS_VERSION = 2
 LOOKS = ("MARQUEE", "CAROUSEL", "FAIRGROUND")
 MOTIONS = ("LIVELY", "CALM", "STILL")
 DITHERS = ("BAYER", "GRAIN")
@@ -79,6 +88,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "intro": "Step right up. This is what you played, bought and lived on Corner Room.",
     "outro": "Thank you for listening. See you in the next one.",
     "look": "MARQUEE",
+    # Every listener's Wrap takes its colours, light and emblem from their own listening (owner,
+    # 2026-12-19). Off: everyone gets the look above.
+    "personal": True,
     "dither": {"style": "BAYER", "cell": 3, "motion": "LIVELY"},
     "slide_seconds": 7,
     "cards": [{"key": k, "on": True, "title": None} for k in CARD_KEYS],
@@ -182,12 +194,26 @@ def _int(value: Any, low: int, high: int, what: str) -> int:
     return value
 
 
+def _with_new_cards(cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Put the cards of 2026-12-19 into a full saved list, each after the card it usually follows."""
+    out = list(cards)
+    for key in CARDS_2026_12:
+        new = {"key": key, "on": True, "title": None}
+        if key == "PERSONA":
+            at = next((i for i, c in enumerate(out) if c["key"] == "SUMMARY"), len(out))
+        else:
+            before = CARD_KEYS[CARD_KEYS.index(key) - 1]
+            at = next((i + 1 for i, c in enumerate(out) if c["key"] == before), len(out))
+        out.insert(at, new)
+    return out
+
+
 def merged_settings(stored: dict[str, Any] | None) -> dict[str, Any]:
     """The stored settings over the defaults, so a Wrap made before a new option still reads whole.
     Cards keep the stored order; any card added to Corner Room later joins at the end, switched off."""
     stored = stored or {}
     out: dict[str, Any] = {k: (dict(v) if isinstance(v, dict) else v) for k, v in DEFAULT_SETTINGS.items()}
-    for key in ("tagline", "intro", "outro", "look", "slide_seconds"):
+    for key in ("tagline", "intro", "outro", "look", "personal", "slide_seconds"):
         if key in stored:
             out[key] = stored[key]
     for key in ("dither", "rules", "sharing"):
@@ -200,6 +226,9 @@ def merged_settings(stored: dict[str, Any] | None) -> dict[str, Any]:
             if isinstance(card, dict) and card.get("key") in CARD_KEYS and card["key"] not in seen:
                 seen.add(card["key"])
                 cards.append({"key": card["key"], "on": bool(card.get("on", True)), "title": card.get("title")})
+        if not seen.intersection(CARDS_2026_12) and seen.issuperset(k for k in CARD_KEYS if k not in CARDS_2026_12):
+            cards = _with_new_cards(cards)
+            seen.update(CARDS_2026_12)
         cards += [{"key": k, "on": False, "title": None} for k in CARD_KEYS if k not in seen]
         out["cards"] = cards
     else:
@@ -217,6 +246,7 @@ def clean_settings(raw: dict[str, Any]) -> dict[str, Any]:
     s["outro"] = clean_words(s.get("outro"), WORDS_MAX * 2, "The closing words")
     if s.get("look") not in LOOKS:
         raise _bad("Choose one of the looks")
+    s["personal"] = bool(s.get("personal"))
     s["slide_seconds"] = _int(s.get("slide_seconds"), SLIDE_MIN_S, SLIDE_MAX_S, "Seconds per card")
     d = s["dither"]
     if d.get("style") not in DITHERS:
@@ -354,6 +384,8 @@ def summarise_listens(
     songs_of_act: dict[UUID, set[UUID]] = defaultdict(set)
     by_day: Counter[date] = Counter()
     hours = [0] * 24
+    week = [[0] * 24 for _ in range(7)]
+    songs_by_month: dict[str, Counter[UUID]] = defaultdict(Counter)
     months = dict.fromkeys(months_between(starts_on, ends_on), 0)
     first_row: ListenRow | None = None
     for r in rows:
@@ -363,10 +395,13 @@ def summarise_listens(
             by_act[r.act_id] += 1
             songs_of_act[r.act_id].add(r.track_id)
         by_day[r.day] += 1
-        hours[hour_of(r.counted_at)] += 1
+        hour = hour_of(r.counted_at)
+        hours[hour] += 1
+        week[dhaka_day(r.counted_at).weekday()][hour] += 1
         key = f"{r.day.year:04d}-{r.day.month:02d}"
         if key in months:
             months[key] += 1
+            songs_by_month[key][r.track_id] += 1
         if first_row is None or r.counted_at < first_row.counted_at:
             first_row = r
 
@@ -383,7 +418,9 @@ def summarise_listens(
         acts_heard_before = {r.act_id for r in rows if r.act_id and r.track_id not in new_songs}
         new_acts = {r.act_id for r in rows if r.act_id and r.track_id in new_songs} - acts_heard_before
     peak = max(range(24), key=lambda h: (hours[h], -h)) if rows else None
+    loudest = max(((d, h) for d in range(7) for h in range(24)), key=lambda dh: (week[dh[0]][dh[1]], -dh[0], -dh[1])) if rows else None
     return {
+        "version": STATS_VERSION,
         "listens": len(rows),
         "minutes": sum(ms_by_song.values()) // 60_000,
         "songs": len(by_song),
@@ -394,6 +431,17 @@ def summarise_listens(
         "peak_hour": peak,
         "day_part": day_part(hours),
         "months": [{"month": k, "listens": v} for k, v in months.items()],
+        # Each month's most played song (ties by more time heard), for months with any listens.
+        "month_songs": [
+            {"month": k, "track_id": t, "listens": n}
+            for k in months
+            if songs_by_month.get(k)
+            for t, n in [min(songs_by_month[k].items(), key=lambda kv: (-kv[1], -ms_by_song[kv[0]], str(kv[0])))]
+        ],
+        # Listens by weekday (Monday first) and Dhaka hour, and the fullest hour of the week.
+        "week": week,
+        "week_peak": {"weekday": loudest[0], "hour": loudest[1], "listens": week[loudest[0]][loudest[1]]} if loudest else None,
+        "days_listened": len(by_day),
         "streak": {"days": streak, "from": streak_from, "to": streak_to} if streak else None,
         "busiest_day": {"day": busiest[0], "listens": busiest[1]} if busiest else None,
         "first_song": {"track_id": first_row.track_id, "day": first_row.day} if first_row else None,
@@ -449,6 +497,12 @@ def cards_for(settings: dict[str, Any], stats: dict[str, Any]) -> list[dict[str,
             return bool(stats.get("fan_rank"))
         if key == "CLOCK":
             return stats.get("peak_hour") is not None
+        if key == "FIRST_SONG":
+            return bool((stats.get("first_song") or {}).get("title"))
+        if key == "WEEK":
+            return bool(stats.get("week_peak"))
+        if key == "PERSONA":
+            return stats.get("listens", 0) > 0
         if key == "MONTHS":
             return sum(1 for m in stats.get("months") or [] if m["listens"]) >= 2
         if key == "STREAK":

@@ -4,16 +4,20 @@
  * 2026-11-29, D-WRAP-02): full screen, one glass card at a time over the dithered carnival light,
  * moving on by itself at staff's pace. Tap the left third to go back, anywhere else to go on; hold
  * to pause; arrow keys and Space work too. The clock lives in a ref and React renders only when the
- * card changes. Each kind of Wrap passes in its own cards. */
+ * card changes. Each kind of Wrap passes in its own cards and its own light (`sceneAt`): a
+ * listener's is their own all the way through (owner, 2026-12-19, D-WRAP-03). Cards ride in a
+ * different way each time, lean toward the mouse, and the big ones set off sparks. */
 
 import { ChevronLeft, ChevronRight, Pause, Play, Share2, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Logo } from "@/components/brand/logo";
 import { createWrapDither, type WrapDitherScene } from "@/components/wrap/wrap-dither";
-import type { WrapDither, WrapLook } from "@/features/wraps/api";
-import { advance, progressBars, stepTo, tapStep, worldFor, type StoryClock, type WrapWorld } from "@/lib/wrap-view";
+import { Sparks } from "@/components/wrap/wrap-pieces";
+import type { WrapDither } from "@/features/wraps/api";
+import { entranceFor, sparksFor, type WrapScene } from "@/lib/wrap-style-view";
+import { advance, progressBars, stepTo, tapStep, type StoryClock } from "@/lib/wrap-view";
 
 const SPEED = { LIVELY: 1, CALM: 0.35, STILL: 0 } as const;
 const HOLD_MS = 220;
@@ -30,8 +34,18 @@ export function useReducedMotion(): boolean {
   return reduced;
 }
 
+/** The card's own colours for everything drawn in CSS. */
+export function sceneVars(scene: WrapScene): React.CSSProperties {
+  return {
+    "--wr-accent": scene.accent,
+    "--wr-hot": scene.hot,
+    "--wr-shadow": scene.shadow,
+    "--wr-glow": `color-mix(in srgb, ${scene.accent} 55%, transparent)`,
+  } as React.CSSProperties;
+}
+
 /** The backdrop canvas; the CSS light under it shows where WebGL can't draw. */
-function DitherBackdrop({ dither, world, sceneRef }: { dither: WrapDither; world: WrapWorld; sceneRef: React.MutableRefObject<WrapDitherScene | null> }) {
+export function DitherBackdrop({ dither, light, sceneRef }: { dither: WrapDither; light: WrapScene; sceneRef: React.MutableRefObject<WrapDitherScene | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
   const { cell, style, motion } = dither;
@@ -41,17 +55,17 @@ function DitherBackdrop({ dither, world, sceneRef }: { dither: WrapDither; world
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
-    const scene = createWrapDither(el, world, { cell, style, speed });
+    const scene = createWrapDither(el, light, { cell, style, speed });
     if (!scene) setFailed(true);
     sceneRef.current = scene;
     return () => {
       scene?.destroy();
       sceneRef.current = null;
     };
-    // The world and options are passed on below without starting a new scene.
+    // The light and options are passed on below without starting a new scene.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => sceneRef.current?.setWorld(world), [world, sceneRef]);
+  useEffect(() => sceneRef.current?.setScene(light), [light, sceneRef]);
   useEffect(() => sceneRef.current?.setOptions({ cell, style, speed }), [cell, style, speed, sceneRef]);
 
   return <canvas ref={canvas} className="wr-dither" aria-hidden data-failed={failed || undefined} />;
@@ -59,7 +73,12 @@ function DitherBackdrop({ dither, world, sceneRef }: { dither: WrapDither; world
 
 export type StoryFrameProps = {
   name: string;
-  look: WrapLook;
+  /** The light behind card `index`. Must be steady for the same index (it is remembered per card). */
+  sceneAt: (index: number) => WrapScene;
+  /** Turns the small details: how cards ride in and where sparks fly. */
+  seed: number;
+  /** What kind of card is at `index`; the big ones set off sparks. */
+  cardKey: (index: number) => string | null;
   dither: WrapDither;
   slideSeconds: number;
   /** How many cards; 0 shows `empty`. */
@@ -67,7 +86,7 @@ export type StoryFrameProps = {
   preview: boolean;
   closeHref: string;
   /** The card at `index`, already keyed so it remounts on change. */
-  renderCard: (index: number, world: WrapWorld) => React.ReactNode;
+  renderCard: (index: number) => React.ReactNode;
   heading: (index: number) => string;
   empty?: React.ReactNode;
   /** Shown under the card, e.g. share buttons on the last card. */
@@ -82,7 +101,9 @@ export type StoryFrameProps = {
 
 export function StoryFrame({
   name,
-  look,
+  sceneAt,
+  seed,
+  cardKey,
   dither,
   slideSeconds,
   count: cardCount,
@@ -108,7 +129,11 @@ export function StoryFrame({
   const scene = useRef<WrapDitherScene | null>(null);
   const press = useRef<{ at: number; x: number } | null>(null);
   const finished = useRef(false);
-  const world = worldFor(look, index);
+  const light = useMemo(() => sceneAt(index), [sceneAt, index]);
+  const world = light.world;
+  const key = cardCount ? cardKey(index) : null;
+  const sparks = key ? sparksFor(key) : null;
+  const stage = useRef<HTMLDivElement>(null);
   const atEnd = index >= count - 1;
   const running = !paused && !held && !hold && cardCount > 0;
 
@@ -193,15 +218,22 @@ export function StoryFrame({
     const box = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty("--mx", `${((e.clientX - box.left) / box.width) * 100}%`);
     e.currentTarget.style.setProperty("--my", `${((e.clientY - box.top) / box.height) * 100}%`);
+    // The card leans toward a mouse; a finger never tilts it.
+    if (e.pointerType === "mouse") {
+      const lean = (v: number) => Math.max(-1, Math.min(1, v)).toFixed(3);
+      e.currentTarget.style.setProperty("--lx", lean(((e.clientX - box.left) / box.width) * 2 - 1));
+      e.currentTarget.style.setProperty("--ly", lean(((e.clientY - box.top) / box.height) * 2 - 1));
+    }
   };
 
   const label = cardCount ? heading(index) : name;
 
   return (
-    <div className="wr-root" data-world={world} data-look={look} data-running={running || undefined}>
-      <DitherBackdrop dither={dither} world={world} sceneRef={scene} />
+    <div className="wr-root" data-world={world} data-enter={entranceFor(index, seed)} data-running={running || undefined} style={sceneVars(light)}>
+      <DitherBackdrop dither={dither} light={light} sceneRef={scene} />
       <div className="wr-vignette" aria-hidden />
       <div
+        ref={stage}
         className="wr-stage"
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
@@ -210,6 +242,10 @@ export function StoryFrame({
           setHeld(false);
         }}
         onPointerMove={onPointerMove}
+        onPointerLeave={() => {
+          stage.current?.style.setProperty("--lx", "0");
+          stage.current?.style.setProperty("--ly", "0");
+        }}
       >
         <div className="wr-marquee" aria-hidden>
           <span />
@@ -232,7 +268,7 @@ export function StoryFrame({
           </Link>
           <div className="wr-top-title">
             <span className="wr-top-name">{name}</span>
-            {preview ? <span className="wr-badge">Staff preview</span> : null}
+            {preview ? <span className="wr-badge">Preview</span> : null}
           </div>
           <div className="wr-top-actions">
             {cardCount > 1 ? (
@@ -252,7 +288,7 @@ export function StoryFrame({
         </header>
 
         <section className="wr-slot" aria-live="polite" aria-label={label}>
-          {cardCount ? renderCard(index, world) : empty}
+          {cardCount ? renderCard(index) : empty}
         </section>
 
         {cta ? cta(index) : null}
@@ -271,6 +307,7 @@ export function StoryFrame({
           Card {index + 1} of {count}. Use the arrow keys to move and Space to pause.
         </p>
       </div>
+      {sparks ? <Sparks key={`${index}-${key}`} kind={sparks} seed={seed + index} scene={light} /> : null}
       {children}
     </div>
   );

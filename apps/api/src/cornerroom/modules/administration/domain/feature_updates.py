@@ -37,6 +37,23 @@ FEATURES: Final[list[dict]] = [
         ),
         "updates": [
             {
+                "date": "2026-12-20",
+                "kind": "IMPROVED",
+                "title": "Every listener's Wrap in their own style, and a much bigger show",
+                "details": (
+                    "Each listener now gets an act of their own, such as The Midnight Carousel or The Golden Hour Front "
+                    "Row, from how and when they really listen. It sets their Wrap's colours and the light behind it (a "
+                    "spiral, stage beams, lanterns, record rings, fireworks and more), bent by the hours they listen, "
+                    "with an emblem grown from those hours. New cards: the first song they played, their week as a wall "
+                    "of lights, and the reveal of their act. Curtains open the story, numbers roll like fairground "
+                    "counters, the top three songs stand on a podium, the months are a roller coaster and big moments "
+                    "set off sparks. The story video carries it all, and there is a new picture of your act to share. "
+                    "Corner Room's own Wrap has the same show with a new light on every card, its words no longer "
+                    "repeat, and its text reads clearly over the moving light. Staff can switch personal styles off or "
+                    "try each act in the Look settings."
+                ),
+            },
+            {
                 "date": "2026-11-29",
                 "kind": "FIXED",
                 "title": "Corner Room's Wrap counts like the song pages",

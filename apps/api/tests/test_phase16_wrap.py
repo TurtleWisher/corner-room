@@ -122,6 +122,84 @@ def test_cards_show_only_with_something_real_to_say() -> None:
     assert not rules.has_enough({**empty, "listens": 2}, 3)
 
 
+def test_the_week_the_months_songs_and_the_days_listened() -> None:
+    a, b, act = uuid4(), uuid4(), uuid4()
+    # 2 March 2026 is a Monday.
+    rows = [
+        _row(a, act, date(2026, 3, 2), hour=21),
+        _row(a, act, date(2026, 3, 9), hour=21),
+        _row(b, act, date(2026, 3, 9), hour=8),
+        _row(b, act, date(2026, 4, 5), hour=23),
+    ]
+    out = rules.summarise_listens(rows, starts_on=date(2026, 3, 1), ends_on=date(2026, 4, 30), top_count=5)
+    assert out["version"] == rules.STATS_VERSION
+    assert out["week"][0][21] == 2 and out["week"][0][8] == 1 and out["week"][6][23] == 1
+    assert sum(sum(d) for d in out["week"]) == out["listens"] == 4
+    assert out["week_peak"] == {"weekday": 0, "hour": 21, "listens": 2}
+    assert out["days_listened"] == 3
+    assert out["month_songs"] == [{"month": "2026-03", "track_id": a, "listens": 2}, {"month": "2026-04", "track_id": b, "listens": 1}]
+    nothing = rules.summarise_listens([], starts_on=date(2026, 3, 1), ends_on=date(2026, 4, 30), top_count=5)
+    assert nothing["week_peak"] is None and nothing["month_songs"] == [] and nothing["days_listened"] == 0
+
+
+def test_a_full_saved_list_gets_the_new_cards_in_place_and_staff_can_switch_them_off() -> None:
+    old = [{"key": k, "on": k != "GIFTS", "title": None} for k in rules.CARD_KEYS if k not in rules.CARDS_2026_12]
+    merged = rules.merged_settings({"cards": old})["cards"]
+    assert [c["key"] for c in merged] == list(rules.CARD_KEYS)
+    on = {c["key"]: c["on"] for c in merged}
+    assert all(on[k] for k in rules.CARDS_2026_12) and on["GIFTS"] is False
+    # Switched off and saved, it stays off.
+    off = [{**c, "on": False} if c["key"] == "PERSONA" else c for c in merged]
+    assert {c["key"]: c["on"] for c in rules.clean_settings({"cards": off})["cards"]}["PERSONA"] is False
+    assert rules.merged_settings({})["personal"] is True
+    assert rules.clean_settings({"personal": False})["personal"] is False
+
+
+def _listener(**over) -> dict:
+    base = {
+        "listens": 20, "acts": 3, "day_part": "SUNDOWN",
+        "top_songs": [{"listens": 4}], "top_acts": [{"listens": 8, "songs": 3}],
+        "streak": {"days": 2}, "bought": {"songs": 0, "releases": 1}, "events": {"attended": 0}, "gifts": {"given": 0},
+    }
+    return {**base, **over}
+
+
+def test_each_listener_gets_the_act_that_fits_how_they_listen() -> None:
+    from cornerroom.modules.analytics.domain import wrap_styles as styles
+
+    assert styles.ride_for(_listener()) == "SHOW"
+    assert styles.ride_for(_listener(top_songs=[{"listens": 12}])) == "CAROUSEL"
+    # Four listens of one song is not a loop yet.
+    assert styles.ride_for(_listener(listens=4, top_songs=[{"listens": 4}])) == "SHOW"
+    assert styles.ride_for(_listener(top_acts=[{"listens": 16, "songs": 5}])) == "FRONT_ROW"
+    assert styles.ride_for(_listener(acts=12, top_acts=[{"listens": 4, "songs": 2}])) == "WANDERER"
+    assert styles.ride_for(_listener(streak={"days": 14})) == "EVERLIGHT"
+    assert styles.ride_for(_listener(bought={"songs": 4, "releases": 2})) == "KEEPER"
+    assert styles.ride_for(_listener(gifts={"given": 1})) == "GIVER"
+    assert styles.ride_for(_listener(events={"attended": 3})) == "CROWD"
+    # Numbers with nothing in them still get a look.
+    assert styles.ride_for({}) == "SHOW"
+
+
+def test_the_style_is_steady_per_person_and_never_mixes_worlds() -> None:
+    from cornerroom.modules.analytics.domain import wrap_styles as styles
+
+    season = uuid4()
+    worlds = {"ICE": "sky", "SKY": "sky", "VIOLET": "sky", "LAMP": "ember", "CREAM": "ember", "GLOW": "ember"}
+    seeds = set()
+    for part in ("EARLY_BIRD", "DAYTIME", "SUNDOWN", "NIGHT_OWL", None):
+        for _ in range(8):
+            me = uuid4()
+            style = styles.style_for(_listener(day_part=part), user_id=me, season_id=season)
+            assert style == styles.style_for(_listener(day_part=part), user_id=me, season_id=season)
+            assert worlds[style["palette"]] == style["world"]
+            assert style["pattern"] == styles.PATTERN_OF[style["ride"]]
+            assert str(me) not in str(style)
+            seeds.add(style["seed"])
+    assert len(seeds) == 40
+    assert set(styles.PATTERN_OF) == set(styles.RIDES)
+
+
 # --- with the database ------------------------------------------------------------------------------
 
 
@@ -194,6 +272,12 @@ async def test_staff_run_a_wrap_and_fans_open_their_own(client: AsyncClient) -> 
     assert body["cards"][0] == {"key": "INTRO", "title": "Hey {first_name}"}
     keys = [c["key"] for c in body["cards"]]
     assert "MINUTES" in keys and "STREAK" in keys and "SUMMARY" in keys
+    assert "FIRST_SONG" in keys and "WEEK" in keys and keys[-2:] == ["PERSONA", "SUMMARY"]
+    assert body["stats"]["month_songs"][0]["title"] and body["stats"]["days_listened"] == 3
+    # Their own act, the same every time they open it.
+    style = body["style"]
+    assert style["ride"] and style["pattern"] and body["season"]["personal"] is True
+    assert (await client.get(f"/api/v1/wraps/{wid}", headers=bearer(fan["access_token"]))).json()["style"] == style
     # Never money in a Wrap.
     assert "amount_minor" not in mine.text
 
@@ -205,9 +289,22 @@ async def test_staff_run_a_wrap_and_fans_open_their_own(client: AsyncClient) -> 
     assert rebuilt.status_code == 200 and rebuilt.json()["cleared"] == 1
     assert (await client.get(f"/api/v1/wraps/{wid}", headers=bearer(fan["access_token"]))).json()["stats"]["listens"] == 4
 
+    # Numbers kept before the newer cards are made again once, and not counted as another opening.
+    from sqlalchemy import update
+
+    from cornerroom.infra.db import get_session_factory
+
+    async with get_session_factory()() as session:
+        await session.execute(
+            update(rules.WrapSnapshot).where(rules.WrapSnapshot.user_id == UUID(fan["user"]["id"])).values(stats={"listens": 1, "top_songs": []})
+        )
+        await session.commit()
+    made_again = (await client.get(f"/api/v1/wraps/{wid}", headers=bearer(fan["access_token"]))).json()
+    assert made_again["stats"]["listens"] == 4 and made_again["stats"]["version"] == rules.STATS_VERSION
+
     # Someone with no listens gets the "not yet" page, not empty cards.
     nothing = (await client.get(f"/api/v1/wraps/{wid}", headers=bearer(quiet["access_token"]))).json()
-    assert nothing["enough"] is False and nothing["cards"] == []
+    assert nothing["enough"] is False and nothing["cards"] == [] and nothing["style"] is None
 
     # Counts only: shares and finishes add up, nothing about who.
     for kind in ("FINISHED", "SHARED_SHEET", "SHARED_SHEET"):
